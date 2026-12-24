@@ -6,6 +6,12 @@ import PlatformSettings from '../models/PlatformSettings.js';
 import { AuthService } from '../services/authService.js';
 import { writeAuditLog } from '../services/auditService.js';
 import { sendEmail } from '../services/emailService.js';
+import {
+  assertOtpEmailNotBlocked,
+  recordInvalidOtpEmailAttempt,
+  clearInvalidOtpEmailAttempts,
+} from '../services/otpGuardService.js';
+import logger from '../config/logger.js';
 import { generateToken, hashToken } from '../utils/crypto.js';
 import { escapeHtml } from '../utils/sanitize.js';
 import { successResponse, errorResponse } from '../utils/apiResponse.js';
@@ -411,37 +417,53 @@ export function createAuthController(env) {
           throw new AppError('Invalid school context', 400);
         }
 
+        await assertOtpEmailNotBlocked('school_admin', req);
+
         if (['paused', 'suspended'].includes(req.school?.status)) {
-          return successResponse(
-            res,
-            { expiresInSeconds: 60, resendCooldownSeconds: 60 },
-            'If a matching School Admin email exists, a 6-digit OTP has been sent.'
-          );
+          throw new AppError('This school account is currently unavailable.', 403);
         }
 
         const otpResult = await authService.requestSchoolAdminOtp(email, req.schoolId);
-        if (otpResult) {
-          const recipient = otpResult.user.email || otpResult.user.loginId;
-          await sendEmail({
-            to: recipient,
-            subject: `${escapeHtml(env.APP_NAME)} — Your 6-Digit School Admin Login OTP`,
-            html: `
-              <h2>${escapeHtml(env.APP_NAME)} Verification</h2>
-              <p>Hello <strong>${escapeHtml(otpResult.user.name)}</strong>,</p>
-              <p>Your 6-digit login OTP for <strong>${escapeHtml(req.school?.name || 'your school')}</strong> is:</p>
-              <div style="font-size:28px;font-weight:bold;letter-spacing:6px;padding:12px 18px;background:#eff6ff;color:#1e3a8a;border-radius:8px;display:inline-block;">
-                ${otpResult.otp}
-              </div>
-              <p>This OTP expires in <strong>1 minute (60 seconds)</strong>. Do not share it with anyone.</p>
-            `,
-            env,
-          }).catch(() => {});
+        if (!otpResult) {
+          await recordInvalidOtpEmailAttempt('school_admin', req);
+        }
+
+        await clearInvalidOtpEmailAttempts('school_admin', req);
+
+        const recipient = otpResult.user.email || otpResult.user.loginId;
+        const mailPromise = sendEmail({
+          to: recipient,
+          subject: `${escapeHtml(env.APP_NAME)} — Your 6-Digit School Admin Login OTP`,
+          html: `
+            <h2>${escapeHtml(env.APP_NAME)} Verification</h2>
+            <p>Hello <strong>${escapeHtml(otpResult.user.name)}</strong>,</p>
+            <p>Your 6-digit login OTP for <strong>${escapeHtml(req.school?.name || 'your school')}</strong> is:</p>
+            <div style="font-size:28px;font-weight:bold;letter-spacing:6px;padding:12px 18px;background:#eff6ff;color:#1e3a8a;border-radius:8px;display:inline-block;">
+              ${otpResult.otp}
+            </div>
+            <p>This OTP expires in <strong>1 minute (60 seconds)</strong>. Do not share it with anyone.</p>
+          `,
+          env,
+        });
+
+        if (env.isTest) {
+          await mailPromise;
+        } else {
+          await Promise.race([
+            mailPromise.catch((mailErr) => {
+              throw new AppError(`Failed to send OTP email: ${mailErr.message}`, 502);
+            }),
+            new Promise((resolve) => setTimeout(resolve, 4000)),
+          ]);
+          mailPromise.catch((err) => {
+            logger.error({ err: err.message, recipient }, 'Background admin OTP delivery failed');
+          });
         }
 
         return successResponse(
           res,
           { expiresInSeconds: 60, resendCooldownSeconds: 60 },
-          'If a matching School Admin email exists, a 6-digit OTP has been sent.'
+          '6-digit OTP sent to your School Admin email. Valid for 1 minute.'
         );
       } catch (err) {
         if (err instanceof z.ZodError) {

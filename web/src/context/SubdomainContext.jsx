@@ -15,7 +15,6 @@ export function SubdomainProvider({ children }) {
     const tenantParam = params.get('tenant');
     const modeParam = params.get('mode');
 
-    // Derive subdomain prefix accurately against ROOT_DOMAIN (or .localhost in local dev)
     let sub = null;
     const rootSuffix = `.${rootDomain}`;
     if (hostname === rootDomain || hostname === `www.${rootDomain}` || hostname === 'localhost' || hostname === '127.0.0.1') {
@@ -44,17 +43,28 @@ export function SubdomainProvider({ children }) {
   }, []);
 
   const [schoolInfo, setSchoolInfo] = useState(null);
+  const [schoolNotFound, setSchoolNotFound] = useState(false);
+  const [schoolLoading, setSchoolLoading] = useState(subdomainState.type === 'SCHOOL');
 
   const refreshSchoolInfo = useCallback(async () => {
-    if (subdomainState.type !== 'SCHOOL') return;
+    if (subdomainState.type !== 'SCHOOL') {
+      setSchoolLoading(false);
+      return;
+    }
     try {
       const resp = await fetch(`${env.API_URL}/auth/school-status`, { credentials: 'include' });
-      const json = await resp.json();
-      if (json?.success && json.data?.school) {
+      const json = await resp.json().catch(() => null);
+      if (resp.status === 404 || !resp.ok || !json?.success || !json.data?.school) {
+        setSchoolNotFound(true);
+        setSchoolInfo(null);
+      } else {
+        setSchoolNotFound(false);
         setSchoolInfo(json.data.school);
       }
     } catch {
-      // Ignore network errors on initial public status fetch
+      // Network failure leaves current UI state intact without falsely marking school deleted
+    } finally {
+      setSchoolLoading(false);
     }
   }, [subdomainState.type]);
 
@@ -63,7 +73,7 @@ export function SubdomainProvider({ children }) {
   }, [refreshSchoolInfo]);
 
   return (
-    <SubdomainContext.Provider value={{ ...subdomainState, schoolInfo, refreshSchoolInfo }}>
+    <SubdomainContext.Provider value={{ ...subdomainState, schoolInfo, schoolNotFound, schoolLoading, refreshSchoolInfo }}>
       {children}
     </SubdomainContext.Provider>
   );

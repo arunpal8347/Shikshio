@@ -52,7 +52,7 @@ export function SuperAdminLogin() {
     setLoading(true);
     try {
       await verifySuperAdminOtp(email, otp);
-      navigate('/super-admin');
+      navigate(`/${env.SUPER_ADMIN_PORTAL_PATH}`);
     } catch (err) {
       setError(err.response?.data?.message || 'Invalid or expired OTP');
     } finally {

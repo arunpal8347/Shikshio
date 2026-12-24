@@ -35,8 +35,8 @@ export function createRouter(env) {
   // Auth routes (school subdomain + status check)
   router.use('/auth', createAuthRoutes(env));
 
-  // Super admin routes (admin subdomain)
-  router.use('/super-admin', createSuperAdminRoutes(env));
+  // Super admin routes (admin subdomain, obfuscated prefix in non-test environments)
+  router.use(`/${env.SUPER_ADMIN_API_PREFIX || 'super-admin'}`, createSuperAdminRoutes(env));
 
   // Public onboarding / registration (app subdomain)
   router.use('/register', createRegisterRoutes(env));

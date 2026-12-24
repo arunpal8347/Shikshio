@@ -122,11 +122,21 @@ export function RoleLogin() {
       <div className="flex-1 flex flex-col justify-center items-center px-4 py-12">
         <div className="w-full max-w-md bg-white rounded-2xl shadow-xl border border-slate-200 p-8">
           <div className="text-center mb-6">
-            <img
-              src={schoolInfo?.logo || env.APP_LOGO}
-              alt={schoolInfo?.name || env.APP_NAME}
-              className="w-16 h-16 mx-auto mb-3 rounded-xl object-contain border border-slate-200 bg-white p-1"
-            />
+            {schoolInfo?.logo ? (
+              <img
+                src={schoolInfo.logo}
+                alt={schoolInfo?.name || 'School Logo'}
+                className="w-16 h-16 mx-auto mb-3 rounded-xl object-contain border border-slate-200 bg-white p-1"
+              />
+            ) : (
+              <div className="w-16 h-16 mx-auto mb-3 rounded-2xl bg-primary-700 text-white font-extrabold text-xl flex items-center justify-center shadow-md">
+                {(schoolInfo?.name || slug || 'SC')
+                  .split(/\s+/)
+                  .slice(0, 2)
+                  .map((w) => w[0]?.toUpperCase() || '')
+                  .join('') || 'SC'}
+              </div>
+            )}
             <span className="text-xs font-semibold px-2.5 py-1 bg-primary-50 text-primary-700 rounded-full">
               {schoolInfo?.name || (slug ? `${slug}.${env.ROOT_DOMAIN}` : env.APP_NAME)}
             </span>

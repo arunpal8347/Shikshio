@@ -55,12 +55,75 @@ import { StudentProfilePage } from './pages/school/student/StudentProfilePage.js
 import { ParentDashboard } from './pages/school/parent/ParentDashboard.jsx';
 import { AccountantDashboard } from './pages/school/accountant/AccountantDashboard.jsx';
 
+function InvalidSchoolPage({ slug }) {
+  const [nextSlug, setNextSlug] = useState('');
+  const handleJump = (e) => {
+    e.preventDefault();
+    const clean = nextSlug.trim().toLowerCase().replace(/[^a-z0-9-]/g, '');
+    if (!clean) return;
+    const proto = window.location.protocol;
+    const port = window.location.port ? `:${window.location.port}` : '';
+    window.location.href = `${proto}//${clean}.${env.ROOT_DOMAIN}${port}/login`;
+  };
+  return (
+    <div className="min-h-screen bg-slate-50 flex flex-col justify-between">
+      <div className="flex-1 flex flex-col justify-center items-center px-4 py-12">
+        <div className="max-w-md w-full bg-white rounded-2xl shadow-xl border border-slate-200 p-8 text-center">
+          <div className="w-14 h-14 mx-auto mb-4 rounded-2xl bg-rose-100 text-rose-700 font-bold text-2xl flex items-center justify-center">
+            !
+          </div>
+          <h1 className="text-xl font-bold text-slate-900">Invalid School Code</h1>
+          <p className="text-sm text-slate-600 mt-2">
+            No registered school was found for <span className="font-mono font-semibold text-slate-900">{slug}.{env.ROOT_DOMAIN}</span>.
+          </p>
+          <form onSubmit={handleJump} className="mt-6 space-y-3 text-left">
+            <label className="block text-xs font-medium text-slate-700">Enter Valid School Code</label>
+            <div className="flex gap-2">
+              <input
+                type="text"
+                value={nextSlug}
+                onChange={(e) => setNextSlug(e.target.value)}
+                placeholder="e.g. greenwood"
+                className="flex-1 px-3 py-2 text-sm border border-slate-300 rounded-lg focus:ring-2 focus:ring-primary-500"
+              />
+              <button
+                type="submit"
+                className="px-4 py-2 text-sm font-semibold bg-primary-600 text-white rounded-lg hover:bg-primary-700"
+              >
+                Go
+              </button>
+            </div>
+          </form>
+          <a
+            href={`${window.location.protocol}//${env.ROOT_DOMAIN}`}
+            className="inline-block mt-6 text-xs font-semibold text-primary-600 hover:underline"
+          >
+            ← Back to {env.APP_NAME} Home
+          </a>
+        </div>
+      </div>
+      <Footer />
+    </div>
+  );
+}
+
+function NeutralNotFoundPage() {
+  return (
+    <div className="min-h-screen bg-slate-950 text-slate-400 flex items-center justify-center px-4">
+      <div className="text-center">
+        <p className="text-3xl font-bold text-slate-200">404</p>
+        <p className="text-sm mt-1">Page not found.</p>
+      </div>
+    </div>
+  );
+}
+
 export default function App() {
-  const { type, slug } = useSubdomain();
+  const { type, slug, schoolNotFound, schoolLoading } = useSubdomain();
   const { user, mustChangePassword, isAuthenticated, loading } = useAuth();
   const [sidebarOpen, setSidebarOpen] = useState(false);
 
-  if (loading) {
+  if (loading || schoolLoading) {
     return <div className="min-h-screen flex items-center justify-center text-slate-500">Initializing {env.APP_NAME}...</div>;
   }
 
@@ -80,23 +143,26 @@ export default function App() {
     );
   }
 
-  // 1. SUPER ADMIN REALM
+  // 1. SUPER ADMIN REALM (Non-guessable secret portal route)
+  const saBase = `/${env.SUPER_ADMIN_PORTAL_PATH}`;
   if (type === 'SUPER_ADMIN') {
     if (!user || user.role !== 'super_admin') {
       return (
         <Routes>
-          <Route path="*" element={<SuperAdminLogin />} />
+          <Route path={saBase} element={<SuperAdminLogin />} />
+          <Route path={`${saBase}/*`} element={<SuperAdminLogin />} />
+          <Route path="*" element={<NeutralNotFoundPage />} />
         </Routes>
       );
     }
 
     const navItems = [
-      { label: 'Overview', path: '/super-admin', icon: '📊' },
-      { label: 'Schools', path: '/super-admin/schools', icon: '🏫' },
-      { label: 'Plans & Pricing', path: '/super-admin/plans', icon: '🏷️' },
-      { label: 'Payments', path: '/super-admin/payments', icon: '💳' },
-      { label: 'Email Controls', path: '/super-admin/settings', icon: '✉️' },
-      { label: 'Audit Logs', path: '/super-admin/audit-logs', icon: '🛡️' },
+      { label: 'Overview', path: saBase, icon: '📊' },
+      { label: 'Schools', path: `${saBase}/schools`, icon: '🏫' },
+      { label: 'Plans & Pricing', path: `${saBase}/plans`, icon: '🏷️' },
+      { label: 'Payments', path: `${saBase}/payments`, icon: '💳' },
+      { label: 'Email Controls', path: `${saBase}/settings`, icon: '✉️' },
+      { label: 'Audit Logs', path: `${saBase}/audit-logs`, icon: '🛡️' },
     ];
 
     return (
@@ -107,13 +173,13 @@ export default function App() {
             <Navbar title={`${env.APP_NAME} — SaaS Owner`} onMenuClick={() => setSidebarOpen(true)} />
             <main className="p-4 sm:p-6 lg:p-8">
               <Routes>
-                <Route path="/super-admin" element={<SuperAdminDashboard />} />
-                <Route path="/super-admin/schools" element={<SuperAdminSchools />} />
-                <Route path="/super-admin/plans" element={<SuperAdminPlans />} />
-                <Route path="/super-admin/payments" element={<SuperAdminPayments />} />
-                <Route path="/super-admin/settings" element={<SuperAdminSettings />} />
-                <Route path="/super-admin/audit-logs" element={<SuperAdminAuditLogs />} />
-                <Route path="*" element={<Navigate to="/super-admin" replace />} />
+                <Route path={saBase} element={<SuperAdminDashboard />} />
+                <Route path={`${saBase}/schools`} element={<SuperAdminSchools />} />
+                <Route path={`${saBase}/plans`} element={<SuperAdminPlans />} />
+                <Route path={`${saBase}/payments`} element={<SuperAdminPayments />} />
+                <Route path={`${saBase}/settings`} element={<SuperAdminSettings />} />
+                <Route path={`${saBase}/audit-logs`} element={<SuperAdminAuditLogs />} />
+                <Route path="*" element={<Navigate to={saBase} replace />} />
               </Routes>
             </main>
           </div>
@@ -132,6 +198,11 @@ export default function App() {
         <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>
     );
+  }
+
+  // 3. INVALID SCHOOL SUBDOMAIN
+  if (type === 'SCHOOL' && schoolNotFound) {
+    return <InvalidSchoolPage slug={slug} />;
   }
 
   // 3. SCHOOL REALM

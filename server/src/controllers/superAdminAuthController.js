@@ -2,6 +2,12 @@ import { z } from 'zod';
 import { AuthService } from '../services/authService.js';
 import { writeAuditLog } from '../services/auditService.js';
 import { sendEmail } from '../services/emailService.js';
+import {
+  assertOtpEmailNotBlocked,
+  recordInvalidOtpEmailAttempt,
+  clearInvalidOtpEmailAttempts,
+} from '../services/otpGuardService.js';
+import logger from '../config/logger.js';
 import { successResponse, errorResponse } from '../utils/apiResponse.js';
 
 export function createSuperAdminAuthController(env) {
@@ -19,27 +25,50 @@ export function createSuperAdminAuthController(env) {
         }).strict();
         const { email } = schema.parse(req.body);
 
+        await assertOtpEmailNotBlocked('super_admin', req);
+
         const otpResult = await authService.requestSuperAdminOtp(email);
-        if (otpResult) {
-          await sendEmail({
-            to: otpResult.admin.email,
-            subject: `${env.APP_NAME} — Super Admin 6-Digit Security OTP`,
-            html: `
-              <h2>${env.APP_NAME} Super Admin Login</h2>
-              <p>Your 6-digit login verification OTP is:</p>
-              <div style="font-size:28px;font-weight:bold;letter-spacing:6px;padding:12px 18px;background:#eff6ff;color:#1e3a8a;border-radius:8px;display:inline-block;">
-                ${otpResult.otp}
-              </div>
-              <p>Valid for <strong>1 minute (60 seconds)</strong>. Max 5 resends allowed per 15 minutes.</p>
-            `,
-            env,
-          }).catch(() => {});
+        if (!otpResult) {
+          await recordInvalidOtpEmailAttempt('super_admin', req);
+        }
+
+        await clearInvalidOtpEmailAttempts('super_admin', req);
+
+        const mailPromise = sendEmail({
+          to: otpResult.admin.email,
+          subject: `${env.APP_NAME} — Super Admin 6-Digit Security OTP`,
+          html: `
+            <h2>${env.APP_NAME} Super Admin Login</h2>
+            <p>Your 6-digit login verification OTP is:</p>
+            <div style="font-size:28px;font-weight:bold;letter-spacing:6px;padding:12px 18px;background:#eff6ff;color:#1e3a8a;border-radius:8px;display:inline-block;">
+              ${otpResult.otp}
+            </div>
+            <p>Valid for <strong>1 minute (60 seconds)</strong>. Max 5 resends allowed per 15 minutes.</p>
+          `,
+          env,
+        });
+
+        if (env.isTest) {
+          await mailPromise;
+        } else {
+          await Promise.race([
+            mailPromise.catch((mailErr) => {
+              const e = new Error(`Failed to send OTP email: ${mailErr.message}`);
+              e.isOperational = true;
+              e.statusCode = 502;
+              throw e;
+            }),
+            new Promise((resolve) => setTimeout(resolve, 4000)),
+          ]);
+          mailPromise.catch((err) => {
+            logger.error({ err: err.message, to: otpResult.admin.email }, 'Background super-admin OTP delivery failed');
+          });
         }
 
         return successResponse(
           res,
           { expiresInSeconds: 60, resendCooldownSeconds: 60 },
-          'If a Super Admin account matches, a 6-digit OTP has been sent.'
+          '6-digit security OTP sent to Super Admin email.'
         );
       } catch (err) {
         if (err instanceof z.ZodError) {

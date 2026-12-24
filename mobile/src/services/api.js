@@ -3,20 +3,34 @@ import { storage } from './storage.js';
 import { config } from '../config/env.js';
 
 export const apiClient = axios.create({
-  timeout: 15000,
+  timeout: 30000,
   headers: {
     'Content-Type': 'application/json',
   },
 });
 
-// Request interceptor to attach school subdomain baseURL and auth token
+async function getMobileDeviceId() {
+  let id = await storage.getItem('shikshio_device_id');
+  if (!id) {
+    id = `mob-${Date.now()}-${Math.random().toString(36).slice(2, 12)}`;
+    await storage.setItem('shikshio_device_id', id);
+  }
+  return id;
+}
+
+// Request interceptor to attach school subdomain baseURL, device id, and auth token
 apiClient.interceptors.request.use(async (reqConfig) => {
-  const schoolSlug = await storage.getItem('school_slug');
-  const token = await storage.getItem('access_token');
+  const [schoolSlug, token, deviceId] = await Promise.all([
+    storage.getItem('school_slug'),
+    storage.getItem('access_token'),
+    getMobileDeviceId(),
+  ]);
 
   if (schoolSlug) {
     reqConfig.baseURL = `${config.DEFAULT_PROTOCOL}://${schoolSlug}.${config.ROOT_DOMAIN}/api/v1`;
   }
+
+  reqConfig.headers['X-Device-Id'] = deviceId;
 
   if (token) {
     reqConfig.headers['Authorization'] = `Bearer ${token}`;

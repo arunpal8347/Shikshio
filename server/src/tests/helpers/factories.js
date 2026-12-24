@@ -122,6 +122,7 @@ export function getTestEnv() {
     isProduction: false,
     isTest: true,
     isDevelopment: false,
+    SUPER_ADMIN_API_PREFIX: 'super-admin',
     RESERVED_SUBDOMAINS: new Set(['admin', 'app', 'www', 'api', 'mail']),
     buildSchoolUrl: (slug) => `http://${slug}.localhost`,
     adminUrl: 'http://admin.localhost',

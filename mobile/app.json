@@ -5,11 +5,11 @@
     "version": "1.0.0",
     "orientation": "portrait",
     "userInterfaceStyle": "automatic",
-    "icon": "./assets/shikshio-logo.png",
+    "icon": "./assets/icon.png",
     "splash": {
-      "image": "./assets/shikshio-logo.png",
+      "image": "./assets/icon.png",
       "resizeMode": "contain",
-      "backgroundColor": "#1e3a8a"
+      "backgroundColor": "#ffffff"
     },
     "assetBundlePatterns": [
       "**/*"
@@ -21,8 +21,8 @@
       "package": "com.fluxian.shikshio",
       "versionCode": 1,
       "adaptiveIcon": {
-        "foregroundImage": "./assets/shikshio-logo.png",
-        "backgroundColor": "#1e3a8a"
+        "foregroundImage": "./assets/adaptive-icon.png",
+        "backgroundColor": "#ffffff"
       }
     },
     "extra": {

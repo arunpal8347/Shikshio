@@ -54,6 +54,9 @@ const envSchema = z.object({
   SMTP_PASS: z.string().min(1, 'SMTP_PASS is required'),
   EMAIL_FROM: z.string().min(1, 'EMAIL_FROM is required'),
 
+  // Optional: Super Admin secret API prefix (randomized in production to prevent route guessing)
+  SUPER_ADMIN_API_PREFIX: z.string().regex(/^[a-z0-9-]+$/).min(4).optional(),
+
   // Optional: Cloudinary
   CLOUDINARY_CLOUD_NAME: z.string().optional().default(''),
   CLOUDINARY_API_KEY: z.string().optional().default(''),
@@ -83,6 +86,7 @@ try {
 env.isProduction = env.NODE_ENV === 'production';
 env.isTest = env.NODE_ENV === 'test';
 env.isDevelopment = env.NODE_ENV === 'development';
+env.SUPER_ADMIN_API_PREFIX = env.SUPER_ADMIN_API_PREFIX || (env.isTest ? 'super-admin' : 'sa-api-k7m2x9p4v3q8');
 
 // Build base URLs
 env.buildSchoolUrl = (slug) =>

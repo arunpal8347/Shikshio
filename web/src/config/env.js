@@ -7,6 +7,8 @@ export const env = {
   ROOT_DOMAIN: import.meta.env.VITE_ROOT_DOMAIN || 'localhost',
   ADMIN_SUBDOMAIN: import.meta.env.VITE_APP_ADMIN_SUBDOMAIN || 'admin',
   REGISTER_SUBDOMAIN: import.meta.env.VITE_APP_REGISTER_SUBDOMAIN || 'app',
+  SUPER_ADMIN_API_PREFIX: import.meta.env.VITE_SUPER_ADMIN_API_PREFIX || 'sa-api-k7m2x9p4v3q8',
+  SUPER_ADMIN_PORTAL_PATH: import.meta.env.VITE_SUPER_ADMIN_PORTAL_PATH || 'sa-portal-x9m4v7k2q8p3',
   API_BASE_URL: import.meta.env.VITE_API_URL || '/api/v1',
   API_URL: import.meta.env.VITE_API_URL || '/api/v1',
 };

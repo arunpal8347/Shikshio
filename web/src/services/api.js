@@ -20,11 +20,26 @@ function clearLocalSessionAndRedirect(targetPath = null) {
   }
 }
 
-// Request interceptor: attach bearer token from localStorage if available
+function getDeviceId() {
+  let id = localStorage.getItem('shikshio_device_id');
+  if (!id) {
+    id = typeof crypto !== 'undefined' && crypto.randomUUID
+      ? crypto.randomUUID()
+      : `${Date.now()}-${Math.random().toString(36).slice(2, 12)}`;
+    localStorage.setItem('shikshio_device_id', id);
+  }
+  return id;
+}
+
+// Request interceptor: attach bearer token, device fingerprint, and secret super-admin API prefix
 api.interceptors.request.use((config) => {
   const token = localStorage.getItem('access_token');
   if (token) {
     config.headers.Authorization = `Bearer ${token}`;
+  }
+  config.headers['X-Device-Id'] = getDeviceId();
+  if (config.url && config.url.startsWith('/super-admin') && env.SUPER_ADMIN_API_PREFIX) {
+    config.url = `/${env.SUPER_ADMIN_API_PREFIX}${config.url.slice('/super-admin'.length)}`;
   }
   return config;
 });
@@ -64,10 +79,13 @@ api.interceptors.response.use(
         const refreshToken = localStorage.getItem('refresh_token');
         if (refreshToken) {
           const isSuperAdmin =
+            window.location.pathname.startsWith(`/${env.SUPER_ADMIN_PORTAL_PATH}`) ||
             window.location.pathname.startsWith('/super-admin') ||
             window.location.hostname.startsWith(env.ADMIN_SUBDOMAIN) ||
             new URLSearchParams(window.location.search).get('mode') === 'admin';
-          const refreshUrl = isSuperAdmin ? '/super-admin/auth/refresh' : '/auth/refresh';
+          const refreshUrl = isSuperAdmin
+            ? `/${env.SUPER_ADMIN_API_PREFIX}/auth/refresh`
+            : '/auth/refresh';
           const res = await axios.post(
             `${env.API_BASE_URL}${refreshUrl}`,
             { refreshToken },

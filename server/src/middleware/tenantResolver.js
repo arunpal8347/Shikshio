@@ -63,7 +63,11 @@ export function createTenantResolver(env) {
     }
 
     if (reserved.has(slug)) {
-      return res.status(404).json({ success: false, message: 'Not found' });
+      if (req.path.startsWith('/api')) {
+        return res.status(404).json({ success: false, message: 'Not found' });
+      }
+      req.tenantType = 'invalid_school';
+      return next();
     }
 
     // Look up the school by slug
@@ -71,10 +75,14 @@ export function createTenantResolver(env) {
       const school = await School.findOne({ slug });
 
       if (!school) {
-        return res.status(404).json({
-          success: false,
-          message: 'School not found',
-        });
+        if (req.path.startsWith('/api')) {
+          return res.status(404).json({
+            success: false,
+            message: 'School not found',
+          });
+        }
+        req.tenantType = 'invalid_school';
+        return next();
       }
 
       req.school = school;

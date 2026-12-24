@@ -5,6 +5,16 @@ import { config } from '../config/env.js';
 
 const TenantContext = createContext(null);
 
+async function verifySchoolSlugRemote(slug) {
+  const baseUrl = `${config.DEFAULT_PROTOCOL}://${slug}.${config.ROOT_DOMAIN}/api/v1`;
+  const res = await axios.get(`${baseUrl}/auth/school-status`, { timeout: 12000 });
+  const school = res.data?.data?.school;
+  if (!res.data?.success || res.data?.data?.tenantType !== 'school' || !school) {
+    throw new Error('Invalid school code. No registered school found.');
+  }
+  return school;
+}
+
 export function TenantProvider({ children }) {
   const [schoolSlug, setSchoolSlug] = useState(null);
   const [schoolInfo, setSchoolInfo] = useState(null);
@@ -13,14 +23,21 @@ export function TenantProvider({ children }) {
   const fetchSchoolInfo = useCallback(async (slug) => {
     if (!slug) {
       setSchoolInfo(null);
-      return;
+      return null;
     }
     try {
-      const baseUrl = `${config.DEFAULT_PROTOCOL}://${slug}.${config.ROOT_DOMAIN}/api/v1`;
-      const res = await axios.get(`${baseUrl}/auth/school-status`, { timeout: 8000 });
-      setSchoolInfo(res.data?.data?.school || { slug, name: slug });
-    } catch {
+      const school = await verifySchoolSlugRemote(slug);
+      setSchoolInfo(school);
+      return school;
+    } catch (err) {
+      if (err.response?.status === 404) {
+        await storage.removeItem('school_slug');
+        setSchoolSlug(null);
+        setSchoolInfo(null);
+        return null;
+      }
       setSchoolInfo({ slug, name: slug });
+      return null;
     }
   }, []);
 
@@ -41,9 +58,22 @@ export function TenantProvider({ children }) {
 
   const selectSchool = async (slug) => {
     const cleanSlug = slug.trim().toLowerCase();
-    await storage.setItem('school_slug', cleanSlug);
-    setSchoolSlug(cleanSlug);
-    await fetchSchoolInfo(cleanSlug);
+    try {
+      const school = await verifySchoolSlugRemote(cleanSlug);
+      await storage.setItem('school_slug', cleanSlug);
+      setSchoolSlug(cleanSlug);
+      setSchoolInfo(school);
+      return school;
+    } catch (err) {
+      const msg =
+        err.response?.status === 404
+          ? 'Invalid school code. No school exists with this code.'
+          : err.response?.data?.message ||
+            (err.code === 'ECONNABORTED' || !err.response
+              ? 'Could not reach this school portal. Check the school code or internet connection.'
+              : err.message || 'Invalid school code.');
+      throw new Error(msg);
+    }
   };
 
   const changeSchool = async () => {

@@ -10,13 +10,22 @@ export function Header({ title, showLogout = true }) {
   const { isDark, toggleTheme, colors } = useTheme();
   const logoUri = resolveMediaUrl(schoolInfo?.logo);
 
+  const initials = (schoolInfo?.name || schoolSlug || 'SC')
+    .split(/\s+/)
+    .slice(0, 2)
+    .map((w) => w[0]?.toUpperCase() || '')
+    .join('') || 'SC';
+
   return (
     <View style={[styles.header, { backgroundColor: colors.card, borderBottomColor: colors.border }]}>
       <View style={styles.leftRow}>
-        <Image
-          source={logoUri ? { uri: logoUri } : require('../../assets/shikshio-logo.jpg')}
-          style={styles.logo}
-        />
+        {logoUri ? (
+          <Image source={{ uri: logoUri }} style={styles.logo} />
+        ) : (
+          <View style={[styles.logo, { backgroundColor: '#1e3a8a', justifyContent: 'center', alignItems: 'center' }]}>
+            <Text style={{ color: '#ffffff', fontSize: 13, fontWeight: '800' }}>{initials}</Text>
+          </View>
+        )}
         <View style={{ flex: 1 }}>
           <Text style={[styles.title, { color: colors.text }]} numberOfLines={1}>{title}</Text>
           <Text style={[styles.subtitle, { color: colors.subtext }]} numberOfLines={1}>

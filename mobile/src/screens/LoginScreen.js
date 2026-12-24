@@ -125,13 +125,38 @@ export function LoginScreen() {
         <View style={[styles.card, { backgroundColor: colors.card }]}>
           <View style={styles.headerRow}>
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, flex: 1 }}>
-              <Image
-                source={logoUri ? { uri: logoUri } : require('../../assets/shikshio-logo.jpg')}
-                style={{ width: 42, height: 42, borderRadius: 10 }}
-              />
-              <View>
-                <Text style={[styles.schoolTitle, { color: colors.text }]}>{schoolInfo?.name || schoolSlug}</Text>
-                <Text style={[styles.subtitle, { color: colors.subtext }]}>{config.APP_NAME} — {config.APP_TAGLINE}</Text>
+              {logoUri ? (
+                <Image
+                  source={{ uri: logoUri }}
+                  style={{ width: 44, height: 44, borderRadius: 10, backgroundColor: '#ffffff' }}
+                />
+              ) : (
+                <View
+                  style={{
+                    width: 44,
+                    height: 44,
+                    borderRadius: 10,
+                    backgroundColor: '#1e3a8a',
+                    justifyContent: 'center',
+                    alignItems: 'center',
+                  }}
+                >
+                  <Text style={{ color: '#ffffff', fontSize: 16, fontWeight: '800' }}>
+                    {(schoolInfo?.name || schoolSlug || 'SC')
+                      .split(/\s+/)
+                      .slice(0, 2)
+                      .map((w) => w[0]?.toUpperCase() || '')
+                      .join('') || 'SC'}
+                  </Text>
+                </View>
+              )}
+              <View style={{ flex: 1 }}>
+                <Text style={[styles.schoolTitle, { color: colors.text }]} numberOfLines={2}>
+                  {schoolInfo?.name || schoolSlug}
+                </Text>
+                <Text style={[styles.subtitle, { color: colors.subtext }]}>
+                  {schoolSlug}.{config.ROOT_DOMAIN}
+                </Text>
               </View>
             </View>
             <TouchableOpacity onPress={changeSchool} style={styles.changeSchoolBtn}>

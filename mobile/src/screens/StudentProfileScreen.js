@@ -52,10 +52,19 @@ export function StudentProfileScreen({ route }) {
       <ScrollView contentContainerStyle={styles.scroll}>
         <Card style={styles.idCard}>
           <View style={styles.idBanner}>
-            <Image
-              source={schoolLogo ? { uri: schoolLogo } : require('../../assets/shikshio-logo.jpg')}
-              style={styles.schoolLogo}
-            />
+            {schoolLogo ? (
+              <Image source={{ uri: schoolLogo }} style={styles.schoolLogo} />
+            ) : (
+              <View style={[styles.schoolLogo, { backgroundColor: '#1e40af', justifyContent: 'center', alignItems: 'center' }]}>
+                <Text style={{ color: '#ffffff', fontWeight: '800', fontSize: 14 }}>
+                  {(schoolInfo?.name || 'SC')
+                    .split(/\s+/)
+                    .slice(0, 2)
+                    .map((w) => w[0]?.toUpperCase() || '')
+                    .join('') || 'SC'}
+                </Text>
+              </View>
+            )}
             <View style={{ flex: 1 }}>
               <Text style={styles.schoolName}>{schoolInfo?.name || 'School'}</Text>
               <Text style={styles.idSub}>OFFICIAL STUDENT IDENTITY CARD</Text>

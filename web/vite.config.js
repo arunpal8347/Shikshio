@@ -12,6 +12,8 @@ export default defineConfig(({ mode }) => {
   const parentUrl = webEnv.VITE_APP_PARENT_URL || rootEnv.APP_PARENT_URL || 'https://fluxian.in';
   const rootDomain = webEnv.VITE_ROOT_DOMAIN || rootEnv.ROOT_DOMAIN || 'localhost';
   const protocol = rootEnv.FRONTEND_PROTOCOL || (rootDomain === 'localhost' ? 'http' : 'https');
+  const superAdminApiPrefix = webEnv.VITE_SUPER_ADMIN_API_PREFIX || rootEnv.SUPER_ADMIN_API_PREFIX || 'sa-api-k7m2x9p4v3q8';
+  const superAdminPortalPath = webEnv.VITE_SUPER_ADMIN_PORTAL_PATH || rootEnv.SUPER_ADMIN_PORTAL_PATH || 'sa-portal-x9m4v7k2q8p3';
   const portSuffix = rootDomain === 'localhost' ? `:${rootEnv.PORT || 5000}` : '';
   const siteOrigin = `${protocol}://${rootDomain}${portSuffix}`;
 
@@ -39,6 +41,8 @@ export default defineConfig(({ mode }) => {
       'import.meta.env.VITE_APP_PARENT_COMPANY': JSON.stringify(parentCompany),
       'import.meta.env.VITE_APP_PARENT_URL': JSON.stringify(parentUrl),
       'import.meta.env.VITE_ROOT_DOMAIN': JSON.stringify(rootDomain),
+      'import.meta.env.VITE_SUPER_ADMIN_API_PREFIX': JSON.stringify(superAdminApiPrefix),
+      'import.meta.env.VITE_SUPER_ADMIN_PORTAL_PATH': JSON.stringify(superAdminPortalPath),
     },
     server: {
       port: 3000,

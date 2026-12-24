@@ -32,7 +32,7 @@ export function SchoolCodeScreen() {
     try {
       await selectSchool(slug);
     } catch (err) {
-      Alert.alert('Error', 'Unable to set school code. Please try again.');
+      setError(err.message || 'Invalid school code. Please verify with your school.');
     } finally {
       setLoading(false);
     }
@@ -47,8 +47,8 @@ export function SchoolCodeScreen() {
         <View style={[styles.card, { backgroundColor: colors.card }]}>
           <View style={{ alignItems: 'center', marginBottom: 14 }}>
             <Image
-              source={require('../../assets/shikshio-logo.jpg')}
-              style={{ width: 84, height: 84, borderRadius: 14, resizeMode: 'contain' }}
+              source={require('../../assets/icon.png')}
+              style={{ width: 84, height: 84, borderRadius: 18, resizeMode: 'contain' }}
             />
             <Text style={{ fontSize: 12, fontWeight: '700', color: '#1e3a8a', marginTop: 4 }}>
               {config.APP_NAME} — {config.APP_TAGLINE}
