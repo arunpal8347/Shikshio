@@ -1,0 +1,48 @@
+version: '3.8'
+
+services:
+  mongo:
+    image: mongo:7
+    container_name: school_erp_mongo_prod
+    volumes:
+      - mongo_prod_data:/data/db
+      - ./backups:/backups
+    restart: always
+    networks:
+      - erp_net
+
+  redis:
+    image: redis:7-alpine
+    container_name: school_erp_redis_prod
+    command: redis-server --appendonly yes
+    volumes:
+      - redis_prod_data:/data
+    restart: always
+    networks:
+      - erp_net
+
+  app:
+    build:
+      context: .
+      dockerfile: server/Dockerfile
+    container_name: school_erp_app
+    env_file:
+      - .env
+    environment:
+      NODE_ENV: production
+    ports:
+      - '127.0.0.1:5000:5000'
+    depends_on:
+      - mongo
+      - redis
+    restart: always
+    networks:
+      - erp_net
+
+volumes:
+  mongo_prod_data:
+  redis_prod_data:
+
+networks:
+  erp_net:
+    driver: bridge

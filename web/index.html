@@ -1,0 +1,70 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="theme-color" content="#2563eb" />
+    <link rel="icon" type="image/jpeg" href="/shikshio-logo.jpg" />
+    <link rel="apple-touch-icon" href="/shikshio-logo.jpg" />
+
+    <title>__APP_NAME__ — __APP_TAGLINE__</title>
+    <meta
+      name="description"
+      content="__APP_NAME__: __APP_TAGLINE__ Multi-tenant School ERP SaaS with dedicated school subdomains, 6-digit Gmail OTP admin security, Razorpay fee collection, attendance calendars, digital ID cards, results, library & mobile app. A product of __APP_PARENT_COMPANY__."
+    />
+    <meta
+      name="keywords"
+      content="School ERP, School Management Software India, Online Fee Collection, School Attendance App, Digital Student ID Card, Report Card Generator, __APP_NAME__, __APP_PARENT_COMPANY__"
+    />
+    <meta name="author" content="__APP_PARENT_COMPANY__" />
+    <meta name="robots" content="index, follow" />
+    <link rel="canonical" href="__SITE_ORIGIN__/" />
+
+    <!-- Open Graph / WhatsApp / Facebook / LinkedIn Preview Tags -->
+    <meta property="og:type" content="website" />
+    <meta property="og:locale" content="en_IN" />
+    <meta property="og:site_name" content="__APP_NAME__" />
+    <meta property="og:url" content="__SITE_ORIGIN__/" />
+    <meta property="og:title" content="__APP_NAME__ — __APP_TAGLINE__" />
+    <meta
+      property="og:description"
+      content="Launch your school's dedicated ERP portal & mobile app in minutes. Direct Razorpay fees, attendance calendars, report cards, ID cards & Gmail OTP security."
+    />
+    <meta property="og:image" content="__SITE_ORIGIN__/shikshio-logo.jpg" />
+    <meta property="og:image:alt" content="__APP_NAME__ — __APP_TAGLINE__" />
+
+    <!-- Twitter / X Preview Card -->
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content="__APP_NAME__ — __APP_TAGLINE__" />
+    <meta
+      name="twitter:description"
+      content="All-in-One Multi-Tenant School ERP & Mobile App by __APP_PARENT_COMPANY__. Zero per-student hidden fees."
+    />
+    <meta name="twitter:image" content="__SITE_ORIGIN__/shikshio-logo.jpg" />
+
+    <!-- Structured Data (JSON-LD) for Search Engines -->
+    <script type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@type": "SoftwareApplication",
+        "name": "__APP_NAME__",
+        "applicationCategory": "EducationalApplication",
+        "operatingSystem": "Web, Android, iOS",
+        "description": "__APP_NAME__ (__APP_TAGLINE__) is a multi-tenant School ERP SaaS platform built by __APP_PARENT_COMPANY__.",
+        "url": "__SITE_ORIGIN__",
+        "publisher": {
+          "@type": "Organization",
+          "name": "__APP_PARENT_COMPANY__",
+          "url": "__APP_PARENT_URL__"
+        }
+      }
+    </script>
+
+    <!-- Razorpay Checkout script for subscription and fee payments -->
+    <script src="https://checkout.razorpay.com/v1/checkout.js"></script>
+  </head>
+  <body class="bg-slate-50 text-slate-900 antialiased font-sans">
+    <div id="root"></div>
+    <script type="module" src="/src/main.jsx"></script>
+  </body>
+</html>

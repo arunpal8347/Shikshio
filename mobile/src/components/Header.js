@@ -1,0 +1,94 @@
+import React from 'react';
+import { View, Text, TouchableOpacity, Image, StyleSheet } from 'react-native';
+import { useAuth } from '../context/AuthContext.js';
+import { useTenant } from '../context/TenantContext.js';
+import { useTheme } from '../context/ThemeContext.js';
+
+export function Header({ title, showLogout = true }) {
+  const { logout, user } = useAuth();
+  const { schoolSlug, schoolInfo, resolveMediaUrl } = useTenant();
+  const { isDark, toggleTheme, colors } = useTheme();
+  const logoUri = resolveMediaUrl(schoolInfo?.logo);
+
+  return (
+    <View style={[styles.header, { backgroundColor: colors.card, borderBottomColor: colors.border }]}>
+      <View style={styles.leftRow}>
+        <Image
+          source={logoUri ? { uri: logoUri } : require('../../assets/shikshio-logo.jpg')}
+          style={styles.logo}
+        />
+        <View style={{ flex: 1 }}>
+          <Text style={[styles.title, { color: colors.text }]} numberOfLines={1}>{title}</Text>
+          <Text style={[styles.subtitle, { color: colors.subtext }]} numberOfLines={1}>
+            {schoolInfo?.name || schoolSlug} • {user?.name || user?.role}
+          </Text>
+        </View>
+      </View>
+      <View style={styles.actions}>
+        <TouchableOpacity
+          onPress={toggleTheme}
+          style={[styles.themeBtn, { backgroundColor: isDark ? '#334155' : '#f1f5f9' }]}
+        >
+          <Text style={{ fontSize: 13 }}>{isDark ? '☀️' : '🌙'}</Text>
+        </TouchableOpacity>
+        {showLogout && (
+          <TouchableOpacity onPress={logout} style={styles.logoutBtn}>
+            <Text style={styles.logoutText}>Logout</Text>
+          </TouchableOpacity>
+        )}
+      </View>
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  header: {
+    paddingHorizontal: 16,
+    paddingVertical: 14,
+    borderBottomWidth: 1,
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+  },
+  leftRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    flex: 1,
+  },
+  logo: {
+    width: 36,
+    height: 36,
+    borderRadius: 8,
+    backgroundColor: '#ffffff',
+  },
+  title: {
+    fontSize: 16,
+    fontWeight: '700',
+  },
+  subtitle: {
+    fontSize: 11,
+    marginTop: 2,
+  },
+  actions: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+  },
+  themeBtn: {
+    paddingHorizontal: 9,
+    paddingVertical: 6,
+    borderRadius: 6,
+  },
+  logoutBtn: {
+    paddingHorizontal: 10,
+    paddingVertical: 6,
+    borderRadius: 6,
+    backgroundColor: '#fee2e2',
+  },
+  logoutText: {
+    fontSize: 12,
+    color: '#b91c1c',
+    fontWeight: '600',
+  },
+});

@@ -1,0 +1,11 @@
+User-agent: *
+Allow: /
+Allow: /features
+Allow: /pricing
+Allow: /security
+Allow: /contact
+Allow: /register
+Disallow: /api/
+Disallow: /super-admin
+Disallow: /login
+Disallow: /success

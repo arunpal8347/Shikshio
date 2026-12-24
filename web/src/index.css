@@ -1,0 +1,204 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  html {
+    scroll-behavior: smooth;
+  }
+
+  body {
+    margin: 0;
+    min-height: 100vh;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+  }
+}
+
+/* Sharp subtle background dot-grid for light & dark public surfaces (zero blur) */
+.bg-dot-grid {
+  background-image: radial-gradient(rgba(148, 163, 184, 0.28) 1px, transparent 1px);
+  background-size: 24px 24px;
+}
+
+html.dark .bg-dot-grid {
+  background-image: radial-gradient(rgba(71, 85, 105, 0.42) 1px, transparent 1px);
+  background-size: 24px 24px;
+}
+
+/* Hardware-accelerated crisp animations (transform + opacity only, never blur filters) */
+@keyframes fadeUp {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 20px, 0);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+@keyframes fadeIn {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes floatSlow {
+  0%, 100% {
+    transform: translate3d(0, 0, 0);
+  }
+  50% {
+    transform: translate3d(0, -7px, 0);
+  }
+}
+
+@keyframes slideTabIn {
+  from {
+    opacity: 0;
+    transform: translate3d(12px, 0, 0);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+@keyframes marqueeScroll {
+  0% {
+    transform: translate3d(0, 0, 0);
+  }
+  100% {
+    transform: translate3d(-50%, 0, 0);
+  }
+}
+
+.animate-fade-up {
+  animation: fadeUp 0.65s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.animate-fade-in {
+  animation: fadeIn 0.4s ease-out both;
+}
+
+.animate-float-slow {
+  animation: floatSlow 5.5s ease-in-out infinite;
+}
+
+.animate-slide-tab {
+  animation: slideTabIn 0.35s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.animate-marquee {
+  display: flex;
+  width: max-content;
+  animation: marqueeScroll 28s linear infinite;
+}
+
+.animate-marquee:hover {
+  animation-play-state: paused;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-fade-up,
+  .animate-fade-in,
+  .animate-float-slow,
+  .animate-slide-tab,
+  .animate-marquee {
+    animation: none !important;
+  }
+}
+
+/* Global Dark Theme Fallback across school dashboard pages (skips elements using explicit dark: classes) */
+html.dark body {
+  background-color: #090e1a;
+  color: #e2e8f0;
+}
+
+html.dark .bg-white:not([class*="dark:bg-"]) {
+  background-color: #111827 !important;
+  color: #e2e8f0;
+}
+
+html.dark .bg-slate-50:not([class*="dark:bg-"]) {
+  background-color: #090e1a !important;
+}
+
+html.dark .bg-slate-100:not([class*="dark:bg-"]) {
+  background-color: #1e293b !important;
+}
+
+html.dark .border-slate-200:not([class*="dark:border-"]),
+html.dark .border-slate-100:not([class*="dark:border-"]),
+html.dark .divide-slate-200:not([class*="dark:divide-"]) > :not([hidden]) ~ :not([hidden]),
+html.dark .divide-slate-100:not([class*="dark:divide-"]) > :not([hidden]) ~ :not([hidden]) {
+  border-color: #1f2937 !important;
+}
+
+html.dark .text-slate-900:not([class*="dark:text-"]),
+html.dark .text-slate-800:not([class*="dark:text-"]) {
+  color: #f8fafc !important;
+}
+
+html.dark .text-slate-700:not([class*="dark:text-"]),
+html.dark .text-slate-600:not([class*="dark:text-"]) {
+  color: #cbd5e1 !important;
+}
+
+html.dark .text-slate-500:not([class*="dark:text-"]),
+html.dark .text-slate-400:not([class*="dark:text-"]) {
+  color: #94a3b8 !important;
+}
+
+html.dark input:not([type='checkbox']):not([type='radio']):not([class*="dark:bg-"]),
+html.dark select:not([class*="dark:bg-"]),
+html.dark textarea:not([class*="dark:bg-"]) {
+  background-color: #0f172a !important;
+  color: #f8fafc !important;
+  border-color: #334155 !important;
+}
+
+html.dark .hover\:bg-slate-50:not([class*="dark:hover:bg-"]):hover {
+  background-color: #1e293b !important;
+}
+
+/* Clean Print Isolation for ID Cards & Report Cards */
+@media print {
+  body * {
+    visibility: hidden !important;
+  }
+
+  .print-id-card,
+  .print-id-card *,
+  .print-report-card,
+  .print-report-card * {
+    visibility: visible !important;
+  }
+
+  .print-id-card {
+    position: fixed !important;
+    left: 24px !important;
+    top: 24px !important;
+    width: 380px !important;
+    background: #ffffff !important;
+    color: #0f172a !important;
+    -webkit-print-color-adjust: exact !important;
+    print-color-adjust: exact !important;
+    z-index: 9999 !important;
+  }
+
+  .print-report-card {
+    position: fixed !important;
+    left: 20px !important;
+    top: 20px !important;
+    width: calc(100% - 40px) !important;
+    background: #ffffff !important;
+    color: #0f172a !important;
+    -webkit-print-color-adjust: exact !important;
+    print-color-adjust: exact !important;
+    z-index: 9999 !important;
+  }
+}

@@ -1,0 +1,20 @@
+{
+  "name": "school-erp-saas",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Multi-Tenant School ERP SaaS (MERN + React Native) - A product of Fluxian",
+  "scripts": {
+    "build": "npm --prefix web install && npm --prefix web run build && npm --prefix server install",
+    "start": "npm --prefix server start",
+    "dev:server": "npm --prefix server run dev",
+    "dev:web": "npm --prefix web run dev",
+    "dev:mobile": "npm --prefix mobile run start",
+    "build:web": "npm --prefix web run build",
+    "test:server": "npm --prefix server run test",
+    "seed": "npm --prefix server run seed",
+    "seed:demo": "npm --prefix server run seed:demo"
+  },
+  "dependencies": {
+    "@ngrok/ngrok": "^1.8.1"
+  }
+}

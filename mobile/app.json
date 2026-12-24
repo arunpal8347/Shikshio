@@ -1,0 +1,34 @@
+{
+  "expo": {
+    "name": "Shikshio",
+    "slug": "shikshio-school-erp",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "userInterfaceStyle": "light",
+    "icon": "./assets/shikshio-logo.jpg",
+    "splash": {
+      "image": "./assets/shikshio-logo.jpg",
+      "resizeMode": "contain",
+      "backgroundColor": "#1e3a8a"
+    },
+    "assetBundlePatterns": [
+      "**/*"
+    ],
+    "ios": {
+      "supportsTablet": true
+    },
+    "android": {
+      "adaptiveIcon": {
+        "foregroundImage": "./assets/shikshio-logo.jpg",
+        "backgroundColor": "#1e3a8a"
+      }
+    },
+    "extra": {
+      "appName": "Shikshio",
+      "appTagline": "Run your school, simply.",
+      "rootDomain": "localhost:5000",
+      "parentCompany": "Fluxian",
+      "parentUrl": "https://fluxian.in"
+    }
+  }
+}
