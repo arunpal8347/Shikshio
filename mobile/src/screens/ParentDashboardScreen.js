@@ -139,6 +139,21 @@ export function ParentDashboardScreen({ navigation }) {
           </TouchableOpacity>
         </View>
 
+        <View style={[styles.statsRow, { marginBottom: 12 }]}>
+          <TouchableOpacity
+            style={styles.quickBtn}
+            onPress={() => navigation.navigate('StudentProfile', { studentId: student?.id })}
+          >
+            <Text style={styles.quickBtnText}>🪪 ID Card</Text>
+          </TouchableOpacity>
+          <TouchableOpacity
+            style={styles.quickBtn}
+            onPress={() => navigation.navigate('Timetable', { studentId: student?.id })}
+          >
+            <Text style={styles.quickBtnText}>🗓️ Timetable</Text>
+          </TouchableOpacity>
+        </View>
+
         {/* Today's Classes */}
         <Card>
           <Text style={styles.sectionTitle}>Today's Schedule</Text>

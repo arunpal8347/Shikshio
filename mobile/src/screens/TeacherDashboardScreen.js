@@ -120,6 +120,25 @@ export function TeacherDashboardScreen({ navigation }) {
           )}
         </Card>
 
+        {/* Academic Tools */}
+        <Card>
+          <Text style={styles.sectionTitle}>Faculty Modules</Text>
+          <View style={styles.actionGrid}>
+            <TouchableOpacity style={styles.actionBtn} onPress={() => navigation.navigate('ExamsManage')}>
+              <Text style={styles.actionIcon}>📝</Text>
+              <Text style={styles.actionText}>Exams & Marks</Text>
+            </TouchableOpacity>
+            <TouchableOpacity style={styles.actionBtn} onPress={() => navigation.navigate('Timetable')}>
+              <Text style={styles.actionIcon}>🗓️</Text>
+              <Text style={styles.actionText}>Timetable</Text>
+            </TouchableOpacity>
+            <TouchableOpacity style={styles.actionBtn} onPress={() => navigation.navigate('Library')}>
+              <Text style={styles.actionIcon}>🏛️</Text>
+              <Text style={styles.actionText}>Library</Text>
+            </TouchableOpacity>
+          </View>
+        </Card>
+
         {/* Notices */}
         <Card>
           <Text style={styles.sectionTitle}>School Notices</Text>

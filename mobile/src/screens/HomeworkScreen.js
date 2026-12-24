@@ -12,28 +12,79 @@ import {
 } from 'react-native';
 import { apiClient } from '../services/api.js';
 import { useAuth } from '../context/AuthContext.js';
+import { useTheme } from '../context/ThemeContext.js';
 import { Header } from '../components/Header.js';
 import { Card } from '../components/Card.js';
+import { Input } from '../components/Input.js';
 import { Button } from '../components/Button.js';
 import { Footer } from '../components/Footer.js';
 
-export function HomeworkScreen() {
+export function HomeworkScreen({ route }) {
   const { user } = useAuth();
+  const { colors } = useTheme();
+  const paramStudentId = route?.params?.studentId;
   const isStudent = user?.role === 'student';
+  const isStaff = user?.role === 'school_admin' || user?.role === 'teacher';
 
   const [homework, setHomework] = useState([]);
+  const [classes, setClasses] = useState([]);
+  const [sections, setSections] = useState([]);
+  const [subjects, setSubjects] = useState([]);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
 
+  // Student submission state
   const [activeHwId, setActiveHwId] = useState(null);
   const [textAnswer, setTextAnswer] = useState('');
   const [mcqAnswers, setMcqAnswers] = useState([]);
   const [submitting, setSubmitting] = useState(false);
 
-  const fetchHomework = async () => {
+  // Staff composer state
+  const [showCreate, setShowCreate] = useState(false);
+  const [hwType, setHwType] = useState('text');
+  const [title, setTitle] = useState('');
+  const [description, setDescription] = useState('');
+  const [dueDate, setDueDate] = useState(new Date(Date.now() + 3 * 86400000).toISOString().slice(0, 10));
+  const [classId, setClassId] = useState('');
+  const [sectionId, setSectionId] = useState('');
+  const [subjectId, setSubjectId] = useState('');
+  const [qText, setQText] = useState('');
+  const [optA, setOptA] = useState('');
+  const [optB, setOptB] = useState('');
+  const [optC, setOptC] = useState('');
+  const [optD, setOptD] = useState('');
+  const [correctIdx, setCorrectIdx] = useState('0');
+  const [creating, setCreating] = useState(false);
+
+  const loadHomework = async () => {
     try {
-      const res = await apiClient.get('/homework');
-      setHomework(res.data.data || []);
+      const qs = paramStudentId ? `?studentId=${paramStudentId}` : '';
+      const reqs = [apiClient.get(`/homework${qs}`)];
+      if (isStaff) {
+        reqs.push(
+          apiClient.get('/academics/classes'),
+          apiClient.get('/academics/sections'),
+          apiClient.get('/academics/subjects')
+        );
+      }
+      const [hwRes, clsRes, secRes, subRes] = await Promise.all(reqs);
+      setHomework(hwRes.data.data || []);
+
+      if (isStaff) {
+        const cls = clsRes.data.data || [];
+        const secs = secRes.data.data || [];
+        const subs = subRes.data.data || [];
+        setClasses(cls);
+        setSections(secs);
+        setSubjects(subs);
+        if (!classId && cls.length > 0) {
+          setClassId(cls[0]._id);
+          const matchingSec = secs.find((s) => (s.classId?._id || s.classId) === cls[0]._id);
+          if (matchingSec) setSectionId(matchingSec._id);
+          const matchingSub = subs.find((sb) => (sb.classId?._id || sb.classId) === cls[0]._id);
+          if (matchingSub) setSubjectId(matchingSub._id);
+        }
+      }
     } catch (err) {
       console.error('Failed to load homework', err);
     } finally {
@@ -43,8 +94,8 @@ export function HomeworkScreen() {
   };
 
   useEffect(() => {
-    fetchHomework();
-  }, []);
+    loadHomework();
+  }, [paramStudentId]);
 
   const startAttempt = (hw) => {
     if (activeHwId === hw._id) {
@@ -52,48 +103,174 @@ export function HomeworkScreen() {
       return;
     }
     setActiveHwId(hw._id);
-    setTextAnswer(hw.mySubmission?.textAnswer || '');
-    setMcqAnswers(
-      hw.mySubmission?.answers?.length
-        ? hw.mySubmission.answers
-        : new Array(hw.questions?.length || 0).fill(0)
-    );
+    if (hw.type === 'mcq') {
+      setMcqAnswers(hw.mySubmission?.answers || (hw.questions || []).map(() => 0));
+    } else {
+      setTextAnswer(hw.mySubmission?.textAnswer || '');
+    }
   };
 
   const handleSubmit = async (hw) => {
     setSubmitting(true);
     try {
-      await apiClient.post(`/homework/${hw._id}/submit`, {
-        textAnswer: hw.type === 'text' ? textAnswer.trim() : '',
-        answers: hw.type === 'mcq' ? mcqAnswers : [],
-      });
+      const payload = hw.type === 'mcq' ? { answers: mcqAnswers } : { textAnswer: textAnswer.trim() };
+      const res = await apiClient.post(`/homework/${hw._id}/submit`, payload);
+      const saved = res.data.data;
+      Alert.alert(
+        'Submitted',
+        hw.type === 'mcq' && saved?.totalMarks != null
+          ? `Quiz submitted! Score: ${saved.score}/${saved.totalMarks}`
+          : 'Homework submitted successfully.'
+      );
       setActiveHwId(null);
-      Alert.alert('Success', 'Homework submitted!');
-      await fetchHomework();
+      loadHomework();
     } catch (err) {
-      Alert.alert('Error', err.response?.data?.message || 'Submission failed');
+      Alert.alert('Error', err.response?.data?.message || 'Failed to submit homework');
     } finally {
       setSubmitting(false);
     }
   };
 
+  const handleCreateHomework = async () => {
+    if (!classId || !sectionId || !subjectId || !title.trim() || !description.trim()) {
+      return Alert.alert('Validation', 'Select class, section, subject and enter title + description.');
+    }
+
+    const payload = {
+      classId,
+      sectionId,
+      subjectId,
+      type: hwType,
+      title: title.trim(),
+      description: description.trim(),
+      dueDate: new Date(`${dueDate}T18:00:00Z`).toISOString(),
+    };
+
+    if (hwType === 'mcq') {
+      const options = [optA, optB, optC, optD].map((s) => s.trim()).filter(Boolean);
+      if (!qText.trim() || options.length < 2) {
+        return Alert.alert('Validation', 'Enter an MCQ question and at least 2 options.');
+      }
+      const cIdx = Math.min(options.length - 1, Math.max(0, Number(correctIdx) || 0));
+      payload.questions = [{ questionText: qText.trim(), options, correctIndex: cIdx, marks: 1 }];
+    }
+
+    setCreating(true);
+    try {
+      await apiClient.post('/homework', payload);
+      Alert.alert('Posted', 'Homework assignment created!');
+      setTitle('');
+      setDescription('');
+      setQText('');
+      setOptA('');
+      setOptB('');
+      setOptC('');
+      setOptD('');
+      setShowCreate(false);
+      loadHomework();
+    } catch (err) {
+      Alert.alert('Error', err.response?.data?.message || 'Failed to post homework');
+    } finally {
+      setCreating(false);
+    }
+  };
+
+  const classSections = sections.filter((s) => (s.classId?._id || s.classId) === classId);
+  const classSubjects = subjects.filter((s) => !s.classId || (s.classId?._id || s.classId) === classId);
+
   if (loading) {
     return (
-      <View style={styles.center}>
+      <View style={[styles.center, { backgroundColor: colors.bg }]}>
         <ActivityIndicator size="large" color="#1e3a8a" />
       </View>
     );
   }
 
   return (
-    <View style={styles.container}>
-      <Header title="Homework & Quizzes" />
+    <View style={[styles.container, { backgroundColor: colors.bg }]}>
+      <Header title="Homework & MCQ" />
       <ScrollView
         contentContainerStyle={styles.scroll}
         refreshControl={
-          <RefreshControl refreshing={refreshing} onRefresh={() => { setRefreshing(true); fetchHomework(); }} />
+          <RefreshControl refreshing={refreshing} onRefresh={() => { setRefreshing(true); loadHomework(); }} />
         }
       >
+        {isStaff && (
+          <View style={{ marginBottom: 12 }}>
+            <Button
+              title={showCreate ? 'Cancel' : '+ Assign Homework (Text / MCQ)'}
+              variant={showCreate ? 'outline' : 'primary'}
+              onPress={() => setShowCreate((v) => !v)}
+            />
+          </View>
+        )}
+
+        {isStaff && showCreate && (
+          <Card>
+            <Text style={[styles.sectionTitle, { color: colors.text }]}>New Homework Assignment</Text>
+
+            <View style={{ flexDirection: 'row', gap: 8, marginBottom: 12 }}>
+              {['text', 'mcq'].map((t) => (
+                <TouchableOpacity key={t} onPress={() => setHwType(t)} style={[styles.pill, hwType === t && styles.pillActive]}>
+                  <Text style={[styles.pillText, hwType === t && styles.pillTextActive]}>
+                    {t === 'mcq' ? 'MCQ Quiz' : 'Text Assignment'}
+                  </Text>
+                </TouchableOpacity>
+              ))}
+            </View>
+
+            <Text style={[styles.label, { color: colors.subtext }]}>Class</Text>
+            <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginBottom: 10 }}>
+              {classes.map((c) => (
+                <TouchableOpacity
+                  key={c._id}
+                  onPress={() => {
+                    setClassId(c._id);
+                    const sec = sections.find((s) => (s.classId?._id || s.classId) === c._id);
+                    setSectionId(sec?._id || '');
+                    const sub = subjects.find((sb) => (sb.classId?._id || sb.classId) === c._id);
+                    setSubjectId(sub?._id || subjects[0]?._id || '');
+                  }}
+                  style={[styles.pill, classId === c._id && styles.pillActive]}
+                >
+                  <Text style={[styles.pillText, classId === c._id && styles.pillTextActive]}>{c.name}</Text>
+                </TouchableOpacity>
+              ))}
+            </ScrollView>
+
+            <Text style={[styles.label, { color: colors.subtext }]}>Section & Subject</Text>
+            <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginBottom: 10 }}>
+              {classSections.map((s) => (
+                <TouchableOpacity key={s._id} onPress={() => setSectionId(s._id)} style={[styles.pill, sectionId === s._id && styles.pillActive]}>
+                  <Text style={[styles.pillText, sectionId === s._id && styles.pillTextActive]}>Sec {s.name}</Text>
+                </TouchableOpacity>
+              ))}
+              {classSubjects.map((sb) => (
+                <TouchableOpacity key={sb._id} onPress={() => setSubjectId(sb._id)} style={[styles.pill, subjectId === sb._id && styles.pillActive]}>
+                  <Text style={[styles.pillText, subjectId === sb._id && styles.pillTextActive]}>{sb.name}</Text>
+                </TouchableOpacity>
+              ))}
+            </ScrollView>
+
+            <Input label="Title*" value={title} onChangeText={setTitle} placeholder="Chapter 3 Practice" autoCapitalize="sentences" />
+            <Input label="Instructions*" value={description} onChangeText={setDescription} placeholder="Complete questions 1-10" autoCapitalize="sentences" />
+            <Input label="Due Date (YYYY-MM-DD)*" value={dueDate} onChangeText={setDueDate} placeholder="2026-12-30" />
+
+            {hwType === 'mcq' && (
+              <View style={styles.attemptBox}>
+                <Input label="Question*" value={qText} onChangeText={setQText} placeholder="What is 12 x 12?" autoCapitalize="sentences" />
+                <Input label="Option 0*" value={optA} onChangeText={setOptA} placeholder="144" />
+                <Input label="Option 1*" value={optB} onChangeText={setOptB} placeholder="124" />
+                <Input label="Option 2" value={optC} onChangeText={setOptC} placeholder="132" />
+                <Input label="Option 3" value={optD} onChangeText={setOptD} placeholder="156" />
+                <Input label="Correct Option Index (0-3)" value={correctIdx} onChangeText={setCorrectIdx} keyboardType="numeric" />
+              </View>
+            )}
+
+            <Button title="Publish Homework" onPress={handleCreateHomework} loading={creating} />
+          </Card>
+        )}
+
         {homework.length === 0 ? (
           <Card>
             <Text style={styles.emptyText}>No homework assignments found.</Text>
@@ -116,8 +293,8 @@ export function HomeworkScreen() {
                   </Text>
                 </View>
 
-                <Text style={styles.hwTitle}>{hw.title}</Text>
-                <Text style={styles.hwDescription}>{hw.description}</Text>
+                <Text style={[styles.hwTitle, { color: colors.text }]}>{hw.title}</Text>
+                <Text style={[styles.hwDescription, { color: colors.subtext }]}>{hw.description}</Text>
 
                 {sub ? (
                   <View style={styles.subBanner}>
@@ -189,9 +366,15 @@ export function HomeworkScreen() {
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: '#f3f4f6' },
+  container: { flex: 1 },
   center: { flex: 1, justifyContent: 'center', alignItems: 'center' },
   scroll: { padding: 16 },
+  sectionTitle: { fontSize: 16, fontWeight: '700', marginBottom: 12 },
+  label: { fontSize: 12, fontWeight: '600', marginBottom: 6 },
+  pill: { paddingHorizontal: 10, paddingVertical: 7, borderRadius: 8, backgroundColor: '#e5e7eb', marginRight: 8 },
+  pillActive: { backgroundColor: '#1e3a8a' },
+  pillText: { fontSize: 12, fontWeight: '600', color: '#374151' },
+  pillTextActive: { color: '#ffffff' },
   emptyText: { fontSize: 14, color: '#9ca3af', textAlign: 'center', paddingVertical: 20 },
   hwCard: { marginBottom: 12 },
   headerRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8 },
@@ -199,8 +382,8 @@ const styles = StyleSheet.create({
   typeBadge: { backgroundColor: '#eef2ff', color: '#4338ca', paddingHorizontal: 8, paddingVertical: 4, borderRadius: 6, fontSize: 11, fontWeight: '700' },
   dueDate: { fontSize: 12, color: '#6b7280', fontWeight: '500' },
   dueSoon: { color: '#dc2626', fontWeight: '700' },
-  hwTitle: { fontSize: 16, fontWeight: '700', color: '#111827', marginBottom: 6 },
-  hwDescription: { fontSize: 14, color: '#4b5563', lineHeight: 20, marginBottom: 10 },
+  hwTitle: { fontSize: 16, fontWeight: '700', marginBottom: 6 },
+  hwDescription: { fontSize: 14, lineHeight: 20, marginBottom: 10 },
   subBanner: { backgroundColor: '#ecfdf5', borderWidth: 1, borderColor: '#a7f3d0', padding: 8, borderRadius: 8, marginBottom: 8 },
   subText: { fontSize: 12, fontWeight: '600', color: '#065f46' },
   attemptToggle: { paddingVertical: 6 },

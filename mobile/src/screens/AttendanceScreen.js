@@ -31,7 +31,7 @@ function shiftMonth(monthStr, delta) {
 
 export function AttendanceScreen({ route }) {
   const { user } = useAuth();
-  const isTeacher = user?.role === 'teacher';
+  const isTeacher = user?.role === 'teacher' || user?.role === 'school_admin';
   const paramStudentId = route?.params?.studentId;
 
   const [loading, setLoading] = useState(true);

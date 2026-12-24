@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { View, Text, Image, StyleSheet, Alert, KeyboardAvoidingView, Platform, ScrollView } from 'react-native';
+import { View, Text, Image, StyleSheet, Alert, KeyboardAvoidingView, Platform, ScrollView, TouchableOpacity, Linking } from 'react-native';
 import { useTenant } from '../context/TenantContext.js';
 import { useTheme } from '../context/ThemeContext.js';
 import { config } from '../config/env.js';
@@ -76,6 +76,15 @@ export function SchoolCodeScreen() {
             onPress={handleSubmit}
             loading={loading}
           />
+
+          <TouchableOpacity
+            onPress={() => Linking.openURL(`${config.DEFAULT_PROTOCOL}://app.${config.ROOT_DOMAIN}`)}
+            style={{ marginTop: 16, alignItems: 'center' }}
+          >
+            <Text style={{ fontSize: 12, fontWeight: '600', color: '#2563eb' }}>
+              New school? Register on web & return here to log in →
+            </Text>
+          </TouchableOpacity>
         </View>
 
         <Footer />

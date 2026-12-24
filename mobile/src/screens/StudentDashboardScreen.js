@@ -132,6 +132,28 @@ export function StudentDashboardScreen({ navigation }) {
           )}
         </Card>
 
+        {/* Quick Links */}
+        <View style={[styles.statsRow, { marginBottom: 12 }]}>
+          <TouchableOpacity
+            style={styles.quickBtn}
+            onPress={() => navigation.navigate('StudentProfile')}
+          >
+            <Text style={styles.quickBtnText}>🪪 ID Card</Text>
+          </TouchableOpacity>
+          <TouchableOpacity
+            style={styles.quickBtn}
+            onPress={() => navigation.navigate('Timetable')}
+          >
+            <Text style={styles.quickBtnText}>🗓️ Timetable</Text>
+          </TouchableOpacity>
+          <TouchableOpacity
+            style={styles.quickBtn}
+            onPress={() => navigation.navigate('Library')}
+          >
+            <Text style={styles.quickBtnText}>🏛️ Library</Text>
+          </TouchableOpacity>
+        </View>
+
         {/* Pending Homework */}
         <Card>
           <View style={styles.rowBetween}>

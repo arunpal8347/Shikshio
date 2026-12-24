@@ -121,9 +121,21 @@ export function FeesScreen({ route }) {
         });
         rzp.open();
       } else {
-        const info = `Razorpay Order ID: ${orderData.orderId} (₹${orderData.amount}). Open web checkout to complete payment.`;
+        const rn = require('react-native');
+        const { storage } = require('../services/storage.js');
+        const { config } = require('../config/env.js');
+        const slug = await storage.getItem('school_slug');
+        const webFeeUrl = slug ? `${config.DEFAULT_PROTOCOL}://${slug}.${config.ROOT_DOMAIN}/fees` : null;
+        const info = `Razorpay Order ID: ${orderData.orderId} (₹${orderData.amount}). Open secure web checkout to complete payment.`;
         setStatusMsg(info);
-        showAlert('Online Payment Initiated', info);
+        if (webFeeUrl) {
+          rn.Alert.alert('Online Payment Initiated', info, [
+            { text: 'Open Web Checkout', onPress: () => rn.Linking.openURL(webFeeUrl).catch(() => {}) },
+            { text: 'Close', style: 'cancel' },
+          ]);
+        } else {
+          showAlert('Online Payment Initiated', info);
+        }
       }
     } catch (err) {
       const msg = err.response?.data?.message || err.message || 'Online payment not enabled, please pay at school.';
