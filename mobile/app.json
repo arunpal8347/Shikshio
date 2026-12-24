@@ -5,9 +5,9 @@
     "version": "1.0.0",
     "orientation": "portrait",
     "userInterfaceStyle": "automatic",
-    "icon": "./assets/shikshio-logo.jpg",
+    "icon": "./assets/shikshio-logo.png",
     "splash": {
-      "image": "./assets/shikshio-logo.jpg",
+      "image": "./assets/shikshio-logo.png",
       "resizeMode": "contain",
       "backgroundColor": "#1e3a8a"
     },
@@ -18,10 +18,10 @@
       "supportsTablet": true
     },
     "android": {
-      "package": "in.shikshio.erp",
+      "package": "com.fluxian.shikshio",
       "versionCode": 1,
       "adaptiveIcon": {
-        "foregroundImage": "./assets/shikshio-logo.jpg",
+        "foregroundImage": "./assets/shikshio-logo.png",
         "backgroundColor": "#1e3a8a"
       }
     },
