@@ -4,13 +4,19 @@ import logger from './logger.js';
 let redisClient = null;
 
 export function getRedisClient(url) {
+  if (!url || ['memory', 'disabled', 'none'].includes(String(url).trim().toLowerCase())) {
+    logger.info('Redis skipped (in-process scheduling active)');
+    return null;
+  }
   if (redisClient) return redisClient;
 
   let errorLogged = false;
+  const isTls = String(url).startsWith('rediss://');
   redisClient = new Redis(url, {
     maxRetriesPerRequest: null, // Required by BullMQ
     enableReadyCheck: false,
     lazyConnect: true,
+    ...(isTls ? { tls: {} } : {}),
     retryStrategy(times) {
       if (times > 3) {
         if (!errorLogged) {
