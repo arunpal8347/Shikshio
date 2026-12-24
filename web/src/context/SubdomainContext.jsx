@@ -6,7 +6,7 @@ const SubdomainContext = createContext(null);
 export function SubdomainProvider({ children }) {
   const subdomainState = useMemo(() => {
     const hostname = window.location.hostname.toLowerCase();
-    const parts = hostname.split('.');
+    const rootDomain = (env.ROOT_DOMAIN || 'localhost').toLowerCase();
 
     let type = 'ROOT'; // 'SUPER_ADMIN' | 'REGISTER' | 'SCHOOL' | 'ROOT'
     let slug = null;
@@ -15,16 +15,27 @@ export function SubdomainProvider({ children }) {
     const tenantParam = params.get('tenant');
     const modeParam = params.get('mode');
 
-    if (parts[0] === env.ADMIN_SUBDOMAIN) {
+    // Derive subdomain prefix accurately against ROOT_DOMAIN (or .localhost in local dev)
+    let sub = null;
+    const rootSuffix = `.${rootDomain}`;
+    if (hostname === rootDomain || hostname === `www.${rootDomain}` || hostname === 'localhost' || hostname === '127.0.0.1') {
+      sub = null;
+    } else if (hostname.endsWith(rootSuffix)) {
+      sub = hostname.slice(0, hostname.length - rootSuffix.length);
+    } else if (hostname.endsWith('.localhost')) {
+      sub = hostname.slice(0, hostname.length - '.localhost'.length);
+    }
+
+    if (sub === env.ADMIN_SUBDOMAIN) {
       type = 'SUPER_ADMIN';
-    } else if (modeParam === 'register' || parts[0] === env.REGISTER_SUBDOMAIN) {
+    } else if (modeParam === 'register' || sub === env.REGISTER_SUBDOMAIN) {
       type = 'REGISTER';
     } else if (tenantParam) {
       type = 'SCHOOL';
       slug = tenantParam.toLowerCase();
-    } else if (parts.length > 1 && parts[0] !== 'www' && parts[0] !== 'localhost' && parts[0] !== '127') {
+    } else if (sub && sub !== 'www') {
       type = 'SCHOOL';
-      slug = parts[0];
+      slug = sub;
     } else {
       type = 'ROOT';
     }
