@@ -5,7 +5,7 @@ import RefreshToken from '../models/RefreshToken.js';
 import PlatformSettings from '../models/PlatformSettings.js';
 import { AuthService } from '../services/authService.js';
 import { writeAuditLog } from '../services/auditService.js';
-import { sendEmail } from '../services/emailService.js';
+import { sendEmail, hasHttpEmailProvider } from '../services/emailService.js';
 import {
   assertOtpEmailNotBlocked,
   recordInvalidOtpEmailAttempt,
@@ -431,7 +431,8 @@ export function createAuthController(env) {
         await clearInvalidOtpEmailAttempts('school_admin', req);
 
         const recipient = otpResult.user.email || otpResult.user.loginId;
-        const mailPromise = sendEmail({
+        let mailError = null;
+        const safeMailPromise = sendEmail({
           to: recipient,
           subject: `${escapeHtml(env.APP_NAME)} — Your 6-Digit School Admin Login OTP`,
           html: `
@@ -444,20 +445,24 @@ export function createAuthController(env) {
             <p>This OTP expires in <strong>1 minute (60 seconds)</strong>. Do not share it with anyone.</p>
           `,
           env,
+        }).catch((err) => {
+          mailError = err;
+          logger.error({ err: err.message, recipient }, 'Admin OTP email delivery failed');
         });
 
-        if (env.isTest) {
-          await mailPromise;
+        if (env.isTest || hasHttpEmailProvider(env)) {
+          await safeMailPromise;
+          if (mailError) {
+            throw new AppError(`Failed to send OTP email: ${mailError.message}`, 502);
+          }
         } else {
           await Promise.race([
-            mailPromise.catch((mailErr) => {
-              throw new AppError(`Failed to send OTP email: ${mailErr.message}`, 502);
-            }),
+            safeMailPromise,
             new Promise((resolve) => setTimeout(resolve, 4000)),
           ]);
-          mailPromise.catch((err) => {
-            logger.error({ err: err.message, recipient }, 'Background admin OTP delivery failed');
-          });
+          if (mailError) {
+            throw new AppError(`Failed to send OTP email: ${mailError.message}`, 502);
+          }
         }
 
         return successResponse(

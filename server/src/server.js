@@ -62,6 +62,9 @@ async function main() {
 
     process.on('SIGINT', () => shutdown('SIGINT'));
     process.on('SIGTERM', () => shutdown('SIGTERM'));
+    process.on('unhandledRejection', (reason) => {
+      logger.error({ err: reason?.message || reason }, 'Unhandled promise rejection caught safely');
+    });
   } catch (err) {
     logger.fatal({ err }, 'Failed to start server');
     process.exit(1);

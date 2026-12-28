@@ -47,12 +47,14 @@ const envSchema = z.object({
   SUPERADMIN_EMAIL: z.string().email('SUPERADMIN_EMAIL must be a valid email'),
   SUPERADMIN_PASSWORD: z.string().optional().default(''),
 
-  // Email
+  // Email (SMTP + optional HTTPS APIs for platforms like Render Free Tier that block SMTP ports)
   SMTP_HOST: z.string().min(1, 'SMTP_HOST is required'),
   SMTP_PORT: z.coerce.number().int().positive().default(587),
   SMTP_USER: z.string().min(1, 'SMTP_USER is required'),
   SMTP_PASS: z.string().min(1, 'SMTP_PASS is required'),
   EMAIL_FROM: z.string().min(1, 'EMAIL_FROM is required'),
+  RESEND_API_KEY: z.string().optional().default(''),
+  BREVO_API_KEY: z.string().optional().default(''),
 
   // Optional: Super Admin secret API prefix (randomized in production to prevent route guessing)
   SUPER_ADMIN_API_PREFIX: z.string().regex(/^[a-z0-9-]+$/).min(4).optional(),

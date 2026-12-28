@@ -1,7 +1,7 @@
 import { z } from 'zod';
 import { AuthService } from '../services/authService.js';
 import { writeAuditLog } from '../services/auditService.js';
-import { sendEmail } from '../services/emailService.js';
+import { sendEmail, hasHttpEmailProvider } from '../services/emailService.js';
 import {
   assertOtpEmailNotBlocked,
   recordInvalidOtpEmailAttempt,
@@ -34,7 +34,8 @@ export function createSuperAdminAuthController(env) {
 
         await clearInvalidOtpEmailAttempts('super_admin', req);
 
-        const mailPromise = sendEmail({
+        let mailError = null;
+        const safeMailPromise = sendEmail({
           to: otpResult.admin.email,
           subject: `${env.APP_NAME} — Super Admin 6-Digit Security OTP`,
           html: `
@@ -46,23 +47,30 @@ export function createSuperAdminAuthController(env) {
             <p>Valid for <strong>1 minute (60 seconds)</strong>. Max 5 resends allowed per 15 minutes.</p>
           `,
           env,
+        }).catch((err) => {
+          mailError = err;
+          logger.error({ err: err.message, to: otpResult.admin.email }, 'Super Admin OTP email delivery failed');
         });
 
-        if (env.isTest) {
-          await mailPromise;
+        if (env.isTest || hasHttpEmailProvider(env)) {
+          await safeMailPromise;
+          if (mailError) {
+            const e = new Error(`Failed to send OTP email: ${mailError.message}`);
+            e.isOperational = true;
+            e.statusCode = 502;
+            throw e;
+          }
         } else {
           await Promise.race([
-            mailPromise.catch((mailErr) => {
-              const e = new Error(`Failed to send OTP email: ${mailErr.message}`);
-              e.isOperational = true;
-              e.statusCode = 502;
-              throw e;
-            }),
+            safeMailPromise,
             new Promise((resolve) => setTimeout(resolve, 4000)),
           ]);
-          mailPromise.catch((err) => {
-            logger.error({ err: err.message, to: otpResult.admin.email }, 'Background super-admin OTP delivery failed');
-          });
+          if (mailError) {
+            const e = new Error(`Failed to send OTP email: ${mailError.message}`);
+            e.isOperational = true;
+            e.statusCode = 502;
+            throw e;
+          }
         }
 
         return successResponse(
