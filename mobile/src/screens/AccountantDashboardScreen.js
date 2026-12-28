@@ -36,7 +36,8 @@ export function AccountantDashboardScreen({ navigation }) {
     );
   }
 
-  const totalCollections = data?.totalCollections ?? data?.stats?.feeCollected ?? 0;
+  const metrics = data?.metrics || {};
+  const totalCollections = metrics.monthCollection ?? metrics.todayCollection ?? 0;
   const recentPayments = data?.recentPayments || [];
 
   return (

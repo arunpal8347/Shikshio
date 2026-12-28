@@ -56,8 +56,9 @@ export function AdminDashboardScreen({ navigation }) {
     );
   }
 
-  const stats = data?.stats || {};
-  const todayAtt = stats.todayAttendance || {};
+  const metrics = data?.metrics || {};
+  const todayAtt = metrics.studentAttendanceToday || {};
+  const feeMetrics = metrics.fees || {};
   const notices = data?.recentNotices || [];
 
   return (
@@ -71,11 +72,11 @@ export function AdminDashboardScreen({ navigation }) {
       >
         <View style={styles.statsRow}>
           <Card style={styles.statBox}>
-            <Text style={[styles.statValue, { color: colors.primary }]}>{stats.totalStudents ?? 0}</Text>
+            <Text style={[styles.statValue, { color: colors.primary }]}>{metrics.totalStudents ?? 0}</Text>
             <Text style={[styles.statLabel, { color: colors.subtext }]}>Students</Text>
           </Card>
           <Card style={styles.statBox}>
-            <Text style={[styles.statValue, { color: '#059669' }]}>{stats.totalTeachers ?? 0}</Text>
+            <Text style={[styles.statValue, { color: '#059669' }]}>{metrics.totalTeachers ?? 0}</Text>
             <Text style={[styles.statLabel, { color: colors.subtext }]}>Teachers</Text>
           </Card>
         </View>
@@ -89,7 +90,7 @@ export function AdminDashboardScreen({ navigation }) {
           </Card>
           <Card style={styles.statBox}>
             <Text style={[styles.statValue, { color: '#16a34a' }]}>
-              ₹{Number(stats.feeCollected ?? 0).toLocaleString('en-IN')}
+              ₹{Number(feeMetrics.totalCollected ?? 0).toLocaleString('en-IN')}
             </Text>
             <Text style={[styles.statLabel, { color: colors.subtext }]}>Fee Collected</Text>
           </Card>

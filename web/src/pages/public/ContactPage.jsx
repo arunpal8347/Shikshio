@@ -110,6 +110,35 @@ export function ContactPage() {
           ))}
 
           <Reveal delay={280}>
+            <div className="bg-blue-50 dark:bg-blue-950/60 border border-blue-200 dark:border-blue-800 rounded-2xl p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+              <div className="flex items-center gap-3">
+                <MailCheck className="w-6 h-6 text-blue-600 dark:text-blue-400 shrink-0" />
+                <div>
+                  <div className="text-sm font-bold text-slate-900 dark:text-white">
+                    Official Helpline &amp; Contact Support
+                  </div>
+                  <div className="text-xs text-slate-600 dark:text-slate-300">
+                    School onboarding, billing help, or demo inquiry:{' '}
+                    <a
+                      href={`mailto:${env.APP_SUPPORT_EMAIL}`}
+                      className="font-mono font-bold text-blue-700 dark:text-blue-300 underline"
+                    >
+                      {env.APP_SUPPORT_EMAIL}
+                    </a>
+                  </div>
+                </div>
+              </div>
+              <a
+                href={`mailto:${env.APP_SUPPORT_EMAIL}`}
+                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold transition shrink-0"
+              >
+                <span>Email Helpline</span>
+                <ExternalLink className="w-3.5 h-3.5" />
+              </a>
+            </div>
+          </Reveal>
+
+          <Reveal delay={320}>
             <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
               <div className="flex items-center gap-3">
                 <Building2 className="w-6 h-6 text-emerald-600 dark:text-emerald-400 shrink-0" />

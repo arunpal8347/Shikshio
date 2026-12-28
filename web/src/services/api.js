@@ -1,5 +1,12 @@
 import axios from 'axios';
 import { env } from '../config/env.js';
+import {
+  getAuthItem,
+  updateAuthTokens,
+  setMustChangePasswordFlag,
+  clearAuthStorage,
+  setSessionWarning,
+} from '../utils/authStorage.js';
 
 export const api = axios.create({
   baseURL: env.API_BASE_URL,
@@ -9,11 +16,11 @@ export const api = axios.create({
   },
 });
 
-function clearLocalSessionAndRedirect(targetPath = null) {
-  localStorage.removeItem('access_token');
-  localStorage.removeItem('refresh_token');
-  localStorage.removeItem('user');
-  localStorage.removeItem('must_change_password');
+function clearLocalSessionAndRedirect(targetPath = null, warningMessage = '') {
+  if (warningMessage) {
+    setSessionWarning(warningMessage);
+  }
+  clearAuthStorage();
   window.dispatchEvent(new Event('auth:session-cleared'));
   if (targetPath && window.location.pathname !== targetPath) {
     window.location.href = targetPath;
@@ -33,7 +40,7 @@ function getDeviceId() {
 
 // Request interceptor: attach bearer token, device fingerprint, and secret super-admin API prefix
 api.interceptors.request.use((config) => {
-  const token = localStorage.getItem('access_token');
+  const token = getAuthItem('access_token');
   if (token) {
     config.headers.Authorization = `Bearer ${token}`;
   }
@@ -44,7 +51,7 @@ api.interceptors.request.use((config) => {
   return config;
 });
 
-// Response interceptor: refresh token or redirect cleanly when session is revoked
+// Response interceptor: refresh token, single-session eviction, or redirect cleanly
 api.interceptors.response.use(
   (res) => res,
   async (error) => {
@@ -52,9 +59,21 @@ api.interceptors.response.use(
     const status = error.response?.status;
     const data = error.response?.data;
 
+    // Single active session eviction for school_admin and super_admin
+    if (status === 401 && data?.code === 'SESSION_REPLACED') {
+      const isSuperAdmin =
+        window.location.pathname.startsWith(`/${env.SUPER_ADMIN_PORTAL_PATH}`) ||
+        window.location.hostname.startsWith(env.ADMIN_SUBDOMAIN);
+      clearLocalSessionAndRedirect(
+        isSuperAdmin ? `/${env.SUPER_ADMIN_PORTAL_PATH}` : '/login/admin',
+        data.message || 'You have been logged out because this account was signed in on another device.'
+      );
+      return Promise.reject(error);
+    }
+
     // Restricted token trying to access normal API -> enforce password change screen
     if (status === 403 && data?.requirePasswordChange) {
-      localStorage.setItem('must_change_password', 'true');
+      setMustChangePasswordFlag(true);
       if (window.location.pathname !== '/change-password') {
         window.location.href = '/change-password';
       }
@@ -76,7 +95,7 @@ api.interceptors.response.use(
     ) {
       originalRequest._retry = true;
       try {
-        const refreshToken = localStorage.getItem('refresh_token');
+        const refreshToken = getAuthItem('refresh_token');
         if (refreshToken) {
           const isSuperAdmin =
             window.location.pathname.startsWith(`/${env.SUPER_ADMIN_PORTAL_PATH}`) ||
@@ -93,16 +112,13 @@ api.interceptors.response.use(
           );
           if (res.data?.data?.accessToken) {
             const { accessToken, refreshToken: newRefresh } = res.data.data;
-            localStorage.setItem('access_token', accessToken);
-            if (newRefresh) {
-              localStorage.setItem('refresh_token', newRefresh);
-            }
+            updateAuthTokens({ accessToken, refreshToken: newRefresh });
             originalRequest.headers.Authorization = `Bearer ${accessToken}`;
             return api(originalRequest);
           }
         }
       } catch {
-        // Refresh token missing, expired, or revoked (e.g. after Admin Reset Password)
+        // Refresh token missing, expired, or revoked (e.g. single session evicted or password reset)
       }
 
       clearLocalSessionAndRedirect();

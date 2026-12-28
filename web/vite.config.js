@@ -10,6 +10,7 @@ export default defineConfig(({ mode }) => {
   const appTagline = webEnv.VITE_APP_TAGLINE || 'Run your school, simply.';
   const parentCompany = webEnv.VITE_APP_PARENT_COMPANY || rootEnv.APP_PARENT_COMPANY || 'Fluxian';
   const parentUrl = webEnv.VITE_APP_PARENT_URL || rootEnv.APP_PARENT_URL || 'https://fluxian.in';
+  const supportEmail = webEnv.VITE_APP_SUPPORT_EMAIL || rootEnv.APP_SUPPORT_EMAIL || 'admin@shikshio.in';
   const rootDomain = webEnv.VITE_ROOT_DOMAIN || rootEnv.ROOT_DOMAIN || 'localhost';
   const protocol = rootEnv.FRONTEND_PROTOCOL || (rootDomain === 'localhost' ? 'http' : 'https');
   const superAdminApiPrefix = webEnv.VITE_SUPER_ADMIN_API_PREFIX || rootEnv.SUPER_ADMIN_API_PREFIX || 'sa-api-k7m2x9p4v3q8';
@@ -40,6 +41,7 @@ export default defineConfig(({ mode }) => {
       'import.meta.env.VITE_APP_TAGLINE': JSON.stringify(appTagline),
       'import.meta.env.VITE_APP_PARENT_COMPANY': JSON.stringify(parentCompany),
       'import.meta.env.VITE_APP_PARENT_URL': JSON.stringify(parentUrl),
+      'import.meta.env.VITE_APP_SUPPORT_EMAIL': JSON.stringify(supportEmail),
       'import.meta.env.VITE_ROOT_DOMAIN': JSON.stringify(rootDomain),
       'import.meta.env.VITE_SUPER_ADMIN_API_PREFIX': JSON.stringify(superAdminApiPrefix),
       'import.meta.env.VITE_SUPER_ADMIN_PORTAL_PATH': JSON.stringify(superAdminPortalPath),

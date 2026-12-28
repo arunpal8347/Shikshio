@@ -148,7 +148,7 @@ async function seedDemoSchool() {
     const studentUser = await User.create({
       role: 'student',
       loginId: '9876500002',
-      name: 'Arun Kumar',
+      name: 'Rahul Sharma',
       mobile: '9876500002',
       passwordHash: passHash,
       mustChangePassword: false,
@@ -158,7 +158,7 @@ async function seedDemoSchool() {
     const parentUser = await User.create({
       role: 'parent',
       loginId: '9876500003',
-      name: 'Suresh Kumar',
+      name: 'Rajesh Sharma',
       mobile: '9876500003',
       passwordHash: passHash,
       mustChangePassword: false,
@@ -167,9 +167,9 @@ async function seedDemoSchool() {
 
     const parent = await Parent.create({
       userId: parentUser._id,
-      name: 'Suresh Kumar',
+      name: 'Rajesh Sharma',
       mobile: '9876500003',
-      email: 'suresh.parent@example.com',
+      email: 'rajesh.parent@example.com',
     });
     parentUser.parentId = parent._id;
     await parentUser.save();
@@ -177,8 +177,8 @@ async function seedDemoSchool() {
     const student = await Student.create({
       userId: studentUser._id,
       admissionNo: 'GW-2026-001',
-      name: 'Arun Kumar',
-      dob: new Date('2010-09-17'),
+      name: 'Rahul Sharma',
+      dob: new Date('2012-08-15'),
       gender: 'male',
       classId: cls._id,
       sectionId: sec._id,

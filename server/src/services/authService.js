@@ -439,10 +439,11 @@ export class AuthService {
       );
     }
 
-    // Atomically consume the valid OTP so concurrent verify calls cannot replay it
+    // Atomically consume OTP and bump tokenVersion so any previous admin session is evicted immediately
     const consumedUser = await User.findOneAndUpdate(
       { _id: user._id, otpHash: user.otpHash, otpExpiresAt: { $gte: new Date() } },
       {
+        $inc: { tokenVersion: 1 },
         $set: {
           otpHash: null,
           otpExpiresAt: null,
@@ -460,11 +461,14 @@ export class AuthService {
       throw new AppError('Invalid or expired OTP', 401);
     }
 
+    // Single active session policy for school_admin: revoke all prior device refresh tokens
+    await RefreshToken.deleteMany({ userId: consumedUser._id });
+
     const tokenPayload = {
-      userId: user._id.toString(),
-      role: user.role,
-      schoolId: user.schoolId.toString(),
-      tokenVersion: user.tokenVersion,
+      userId: consumedUser._id.toString(),
+      role: consumedUser.role,
+      schoolId: consumedUser.schoolId.toString(),
+      tokenVersion: consumedUser.tokenVersion,
       audience: 'school',
     };
 
@@ -571,10 +575,11 @@ export class AuthService {
       );
     }
 
-    // Atomically consume valid OTP so concurrent verify calls cannot replay it
+    // Atomically consume OTP and bump tokenVersion so any previous super_admin session is evicted immediately
     const consumedAdmin = await SuperAdmin.findOneAndUpdate(
       { _id: admin._id, otpHash: admin.otpHash, otpExpiresAt: { $gte: new Date() } },
       {
+        $inc: { tokenVersion: 1 },
         $set: {
           otpHash: null,
           otpExpiresAt: null,
@@ -591,9 +596,12 @@ export class AuthService {
       throw new AppError('Invalid or expired OTP', 401);
     }
 
+    // Single active session policy for super_admin: revoke all prior device refresh tokens
+    await RefreshToken.deleteMany({ userId: consumedAdmin._id });
+
     const tokenPayload = {
-      userId: admin._id.toString(),
-      tokenVersion: admin.tokenVersion,
+      userId: consumedAdmin._id.toString(),
+      tokenVersion: consumedAdmin.tokenVersion,
       audience: 'super_admin',
     };
 

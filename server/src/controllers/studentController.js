@@ -271,7 +271,7 @@ export function createStudentController(env) {
           student,
           credentials: {
             loginId: assignedLoginId,
-            passwordRule: 'FIRSTNAME + DDMMYYYY (e.g. ARUN17092004)',
+            passwordRule: 'FIRSTNAME + DDMMYYYY (e.g. RAHUL15082012)',
           },
         }, 'Student created successfully', 201);
       } catch (err) {

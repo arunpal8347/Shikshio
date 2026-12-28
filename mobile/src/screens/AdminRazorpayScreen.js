@@ -96,6 +96,16 @@ export function AdminRazorpayScreen() {
           )}
         </Card>
 
+        <Card style={{ marginBottom: 14 }}>
+          <Text style={[styles.title, { color: colors.text }]}>Razorpay Transaction Charges</Text>
+          <Text style={{ fontSize: 12, fontWeight: '700', color: '#1e3a8a', marginBottom: 4 }}>
+            Standard Fee: 2.00% + 18% GST (= 2.36% per transaction)
+          </Text>
+          <Text style={{ fontSize: 12, color: colors.subtext, lineHeight: 18 }}>
+            Example: On ₹10,000 online fee payment, Razorpay deducts ~₹236 and settles ~₹9,764 to the school bank account (T+2 days). International cards ~3% + GST.
+          </Text>
+        </Card>
+
         <Card>
           <Text style={[styles.title, { color: colors.text }]}>Update Encrypted Keys</Text>
           <Input label="Razorpay Key ID *" value={keyId} onChangeText={setKeyId} placeholder="rzp_test_..." autoCapitalize="none" />

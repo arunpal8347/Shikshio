@@ -129,6 +129,32 @@ export function PaymentSettingsPage() {
         </p>
       </Card>
 
+      {/* Razorpay Transaction Fee / Deduction Breakdown */}
+      <Card title="Razorpay Transaction Charges Breakdown" subtitle="How much Razorpay deducts on each online fee payment">
+        <div className="space-y-3 text-xs text-slate-600">
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+            <div className="p-3 rounded-xl bg-slate-50 border border-slate-200">
+              <div className="text-[11px] font-semibold text-slate-500 uppercase">Standard Domestic Fee</div>
+              <div className="text-lg font-extrabold text-slate-900 mt-0.5">2.00% + 18% GST</div>
+              <div className="text-[11px] font-semibold text-primary-700 mt-0.5">Total: 2.36% per txn</div>
+            </div>
+            <div className="p-3 rounded-xl bg-slate-50 border border-slate-200">
+              <div className="text-[11px] font-semibold text-slate-500 uppercase">Example (₹10,000 Fee)</div>
+              <div className="text-lg font-extrabold text-emerald-700 mt-0.5">₹9,764 Settled</div>
+              <div className="text-[11px] text-slate-500 mt-0.5">~₹236 deducted by Razorpay</div>
+            </div>
+            <div className="p-3 rounded-xl bg-slate-50 border border-slate-200">
+              <div className="text-[11px] font-semibold text-slate-500 uppercase">Bank Settlement</div>
+              <div className="text-lg font-extrabold text-slate-900 mt-0.5">T+2 Days</div>
+              <div className="text-[11px] text-slate-500 mt-0.5">Direct to school bank A/C</div>
+            </div>
+          </div>
+          <p className="text-[11px] text-slate-500 leading-relaxed">
+            <strong>Note:</strong> Standard Razorpay pricing is <strong>2% platform fee + 18% GST on the fee (2.36% effective deduction)</strong> for UPI, Debit/Credit Cards, Netbanking &amp; Wallets. International cards / Amex carry ~3.00% + GST, and RuPay/zero-MDR rules follow your school&apos;s own Razorpay merchant agreement.
+          </p>
+        </div>
+      </Card>
+
       <Card>
         {configured && (
           <div className="mb-6 p-4 bg-emerald-50 border border-emerald-200 rounded-xl flex items-center justify-between">

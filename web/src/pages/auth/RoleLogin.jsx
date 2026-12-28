@@ -4,6 +4,7 @@ import { useAuth } from '../../context/AuthContext.jsx';
 import { useSubdomain } from '../../context/SubdomainContext.jsx';
 import { api } from '../../services/api.js';
 import { env } from '../../config/env.js';
+import { consumeSessionWarning } from '../../utils/authStorage.js';
 import { Footer } from '../../components/Footer.jsx';
 
 const ROLE_CONFIGS = {
@@ -29,7 +30,7 @@ export function RoleLogin() {
   const [otp, setOtp] = useState('');
   const [secondsLeft, setSecondsLeft] = useState(0);
   const [otpNotice, setOtpNotice] = useState('');
-  const [error, setError] = useState('');
+  const [error, setError] = useState(() => consumeSessionWarning());
   const [loading, setLoading] = useState(false);
   const [schoolInfo, setSchoolInfo] = useState(null);
 

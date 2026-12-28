@@ -1,6 +1,7 @@
 import React, { createContext, useContext, useState, useEffect } from 'react';
+import { Alert } from 'react-native';
 import { storage } from '../services/storage.js';
-import { apiClient } from '../services/api.js';
+import { apiClient, registerSessionReplacedHandler } from '../services/api.js';
 
 const AuthContext = createContext(null);
 
@@ -29,6 +30,13 @@ export function AuthProvider({ children }) {
       }
     }
     loadAuth();
+    registerSessionReplacedHandler((warningMsg) => {
+      setToken(null);
+      setUser(null);
+      setMustChangePassword(false);
+      Alert.alert('Logged Out (Another Device)', warningMsg);
+    });
+    return () => registerSessionReplacedHandler(null);
   }, []);
 
   const login = async (role, loginId, password) => {

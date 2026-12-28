@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext.jsx';
 import { env } from '../../config/env.js';
+import { consumeSessionWarning } from '../../utils/authStorage.js';
 import { Footer } from '../../components/Footer.jsx';
 
 export function SuperAdminLogin() {
@@ -13,7 +14,7 @@ export function SuperAdminLogin() {
   const [otp, setOtp] = useState('');
   const [secondsLeft, setSecondsLeft] = useState(0);
   const [notice, setNotice] = useState('');
-  const [error, setError] = useState('');
+  const [error, setError] = useState(() => consumeSessionWarning());
   const [loading, setLoading] = useState(false);
 
   useEffect(() => {

@@ -1,5 +1,6 @@
 import React from 'react';
-import { View, Text, TouchableOpacity, Image, StyleSheet } from 'react-native';
+import { View, Text, TouchableOpacity, Image, StyleSheet, Platform, StatusBar } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useAuth } from '../context/AuthContext.js';
 import { useTenant } from '../context/TenantContext.js';
 import { useTheme } from '../context/ThemeContext.js';
@@ -8,7 +9,9 @@ export function Header({ title, showLogout = true }) {
   const { logout, user } = useAuth();
   const { schoolSlug, schoolInfo, resolveMediaUrl } = useTenant();
   const { isDark, toggleTheme, colors } = useTheme();
+  const insets = useSafeAreaInsets();
   const logoUri = resolveMediaUrl(schoolInfo?.logo);
+  const topInset = Math.max(insets?.top || 0, Platform.OS === 'android' ? (StatusBar.currentHeight || 28) : 10);
 
   const initials = (schoolInfo?.name || schoolSlug || 'SC')
     .split(/\s+/)
@@ -17,7 +20,7 @@ export function Header({ title, showLogout = true }) {
     .join('') || 'SC';
 
   return (
-    <View style={[styles.header, { backgroundColor: colors.card, borderBottomColor: colors.border }]}>
+    <View style={[styles.header, { backgroundColor: colors.card, borderBottomColor: colors.border, paddingTop: topInset + 10 }]}>
       <View style={styles.leftRow}>
         {logoUri ? (
           <Image source={{ uri: logoUri }} style={styles.logo} />

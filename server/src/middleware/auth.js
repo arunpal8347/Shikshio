@@ -42,8 +42,15 @@ export function authenticate(env) {
         }
 
         const admin = await SuperAdmin.findById(decoded.userId);
-        if (!admin || admin.tokenVersion !== decoded.tokenVersion) {
+        if (!admin) {
           return res.status(401).json({ success: false, message: 'Token revoked' });
+        }
+        if (admin.tokenVersion !== decoded.tokenVersion) {
+          return res.status(401).json({
+            success: false,
+            code: 'SESSION_REPLACED',
+            message: 'You have been logged out because Super Admin logged in on another device.',
+          });
         }
 
         req.user = {
@@ -74,8 +81,15 @@ export function authenticate(env) {
         return res.status(401).json({ success: false, message: 'User not found' });
       }
 
-      // Check token version
+      // Check token version (Single active session warning for school_admin)
       if (user.tokenVersion !== decoded.tokenVersion) {
+        if (user.role === 'school_admin') {
+          return res.status(401).json({
+            success: false,
+            code: 'SESSION_REPLACED',
+            message: 'You have been logged out because School Admin logged in on another device.',
+          });
+        }
         return res.status(401).json({ success: false, message: 'Token revoked' });
       }
 

@@ -39,11 +39,30 @@ apiClient.interceptors.request.use(async (reqConfig) => {
   return reqConfig;
 });
 
-// Response interceptor for token refresh & 401 handling
+let sessionReplacedCallback = null;
+
+export function registerSessionReplacedHandler(fn) {
+  sessionReplacedCallback = fn;
+}
+
+// Response interceptor for token refresh & 401 / single-session eviction handling
 apiClient.interceptors.response.use(
   (res) => res,
   async (error) => {
     const originalRequest = error.config;
+    if (error.response?.status === 401 && error.response?.data?.code === 'SESSION_REPLACED') {
+      await storage.removeItem('access_token');
+      await storage.removeItem('refresh_token');
+      await storage.removeItem('auth_user');
+      await storage.removeItem('must_change_password');
+      if (sessionReplacedCallback) {
+        sessionReplacedCallback(
+          error.response.data.message || 'You have been logged out because your account was signed in on another device.'
+        );
+      }
+      return Promise.reject(error);
+    }
+
     if (error.response?.status === 401 && originalRequest && !originalRequest._retry && !originalRequest.url?.includes('/auth/login')) {
       originalRequest._retry = true;
       try {

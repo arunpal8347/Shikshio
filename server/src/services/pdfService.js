@@ -26,7 +26,7 @@ export async function generateSubscriptionInvoicePDF({
   appName = 'SchoolERP',
   parentCompany = 'Fluxian',
   parentUrl = 'https://fluxian.in',
-  supportEmail = 'support@fluxian.in',
+  supportEmail = 'admin@shikshio.in',
 }) {
   return new Promise((resolve, reject) => {
     try {

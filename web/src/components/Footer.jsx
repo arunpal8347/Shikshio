@@ -15,6 +15,14 @@ export function Footer() {
       </div>
       <p>
         © {new Date().getFullYear()} {env.APP_NAME}. All rights reserved. •{' '}
+        <span>Helpline: </span>
+        <a
+          href={`mailto:${env.APP_SUPPORT_EMAIL}`}
+          className="font-semibold text-slate-800 dark:text-slate-200 hover:text-primary-600 dark:hover:text-blue-400 underline"
+        >
+          {env.APP_SUPPORT_EMAIL}
+        </a>
+        {' • '}
         <span>A product of </span>
         <a
           href={env.APP_PARENT_URL}

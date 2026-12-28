@@ -247,7 +247,7 @@ export function LoginScreen() {
             <View style={styles.helpBox}>
               <Text style={styles.helpTitle}>First time logging in?</Text>
               <Text style={styles.helpText}>
-                Default password is FIRSTNAME + DDMMYYYY (e.g. ARUN17092004). You will be prompted to set a new password upon login.
+                Default password is FIRSTNAME + DDMMYYYY (e.g. RAHUL15082012). You will be prompted to set a new password upon login.
               </Text>
             </View>
           )}

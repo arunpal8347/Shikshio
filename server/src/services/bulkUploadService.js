@@ -41,16 +41,16 @@ export class BulkUploadService {
 
     // Add sample row
     sheet.addRow({
-      admissionNo: 'ADM2024001',
-      name: 'Arun Kumar',
-      dob: '17-09-2008',
+      admissionNo: 'ADM2026001',
+      name: 'Rahul Sharma',
+      dob: '15-08-2012',
       gender: 'male',
       className: 'Class 10',
       sectionName: 'A',
       rollNo: '1',
       mobile: '9876543210',
       address: '123 Main Street',
-      parentName: 'Suresh Kumar',
+      parentName: 'Rajesh Sharma',
       parentMobile: '9876543210',
       parentRelation: 'Father',
     });

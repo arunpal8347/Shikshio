@@ -4,6 +4,7 @@ export const env = {
   APP_LOGO: '/shikshio-logo.jpg',
   APP_PARENT_COMPANY: import.meta.env.VITE_APP_PARENT_COMPANY || 'Fluxian',
   APP_PARENT_URL: import.meta.env.VITE_APP_PARENT_URL || 'https://fluxian.in',
+  APP_SUPPORT_EMAIL: import.meta.env.VITE_APP_SUPPORT_EMAIL || 'admin@shikshio.in',
   ROOT_DOMAIN: import.meta.env.VITE_ROOT_DOMAIN || 'localhost',
   ADMIN_SUBDOMAIN: import.meta.env.VITE_APP_ADMIN_SUBDOMAIN || 'admin',
   REGISTER_SUBDOMAIN: import.meta.env.VITE_APP_REGISTER_SUBDOMAIN || 'app',
