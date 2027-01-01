@@ -166,9 +166,9 @@ export default function App() {
     ];
 
     return (
-      <div className="flex min-h-screen bg-slate-50 overflow-x-hidden">
+      <div className="flex min-h-screen lg:h-screen bg-slate-50 overflow-x-clip lg:overflow-hidden">
         <Sidebar items={navItems} isOpen={sidebarOpen} onClose={() => setSidebarOpen(false)} />
-        <div className="flex-1 flex flex-col justify-between min-w-0">
+        <div className="flex-1 flex flex-col justify-between min-w-0 lg:overflow-y-auto">
           <div>
             <Navbar title={`${env.APP_NAME} — SaaS Owner`} onMenuClick={() => setSidebarOpen(true)} />
             <main className="p-4 sm:p-6 lg:p-8">
@@ -293,9 +293,9 @@ export default function App() {
   }
 
   return (
-    <div className="flex min-h-screen bg-slate-50 overflow-x-hidden">
+    <div className="flex min-h-screen lg:h-screen bg-slate-50 overflow-x-clip lg:overflow-hidden">
       <Sidebar items={navItems} isOpen={sidebarOpen} onClose={() => setSidebarOpen(false)} />
-      <div className="flex-1 flex flex-col justify-between min-w-0">
+      <div className="flex-1 flex flex-col justify-between min-w-0 lg:overflow-y-auto">
         <div>
           <Navbar
             title={slug ? `${slug.toUpperCase()} — ${env.APP_NAME}` : env.APP_NAME}

@@ -116,9 +116,19 @@ export function createApp(env) {
 
   // Serve compiled React frontend if web/dist exists (strictly ignore dotfiles)
   if (fs.existsSync(webDistPath)) {
-    app.use(express.static(webDistPath, { dotfiles: 'ignore' }));
+    app.use(
+      express.static(webDistPath, {
+        dotfiles: 'ignore',
+        setHeaders: (res, filePath) => {
+          if (filePath.endsWith('index.html')) {
+            res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate');
+          }
+        },
+      })
+    );
     app.get('*', (req, res, next) => {
       if (req.path.startsWith('/api')) return next();
+      res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate');
       return res.sendFile(path.join(webDistPath, 'index.html'));
     });
   }
