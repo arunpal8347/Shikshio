@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { api } from '../../services/api.js';
 import { Card } from '../../components/Card.jsx';
+import { BarChart, DonutChart } from '../../components/Charts.jsx';
 
 export function SuperAdminDashboard() {
   const [metrics, setMetrics] = useState(null);
@@ -24,7 +25,7 @@ export function SuperAdminDashboard() {
     return <div className="p-8 text-center text-slate-500">Loading SaaS metrics...</div>;
   }
 
-  const { schools, revenue, recentPayments = [], upcomingExpiries = [], recentSignups = [] } = metrics || {};
+  const { schools, revenue, charts, recentPayments = [], upcomingExpiries = [], recentSignups = [] } = metrics || {};
 
   return (
     <div className="space-y-6">
@@ -69,6 +70,25 @@ export function SuperAdminDashboard() {
           <div className="text-xs font-semibold text-slate-500 uppercase">Expiring (30d)</div>
           <div className="text-2xl font-extrabold text-rose-600 mt-1">{upcomingExpiries.length}</div>
           <div className="text-xs text-slate-500 mt-1">Renewals due soon</div>
+        </Card>
+      </div>
+
+      {/* Graphical Overview Charts */}
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+        <Card title="Monthly Subscription Revenue (Last 6 Months)" subtitle="Owner Razorpay + manual onboarding revenue">
+          <BarChart
+            data={charts?.monthlyRevenue || []}
+            color="#4f46e5"
+            formatValue={(v) => `₹${Number(v).toLocaleString('en-IN')}`}
+          />
+        </Card>
+
+        <Card title="School Tenants by Status" subtitle="Active vs paused, expired, and suspended schools">
+          <DonutChart
+            segments={charts?.schoolStatusBreakdown || []}
+            centerLabel="Schools"
+            centerValue={String(schools?.total || 0)}
+          />
         </Card>
       </div>
 

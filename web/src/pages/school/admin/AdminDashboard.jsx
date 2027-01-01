@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { Link } from 'react-router-dom';
 import { api } from '../../../services/api.js';
 import { Card, Button } from '../../../components/Card.jsx';
+import { BarChart, AreaTrendChart, DonutChart } from '../../../components/Charts.jsx';
 import { env } from '../../../config/env.js';
 
 export function AdminDashboard() {
@@ -75,7 +76,7 @@ export function AdminDashboard() {
     return <div className="p-8 text-center text-slate-500">Loading school dashboard...</div>;
   }
 
-  const { metrics, subscription, recentNotices = [] } = data || {};
+  const { metrics, charts, subscription, recentNotices = [] } = data || {};
   const fees = metrics?.fees || {};
   const isExpiringOrExpired =
     subscription?.status === 'expired' ||
@@ -143,6 +144,46 @@ export function AdminDashboard() {
           <div className="text-xs text-slate-500 mt-1">
             {metrics?.studentAttendanceToday?.present || 0} / {metrics?.studentAttendanceToday?.total || 0} marked
           </div>
+        </Card>
+      </div>
+
+      {/* Graphical Overview Charts */}
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+        <Card title="7-Day Student Attendance Trend (%)" subtitle="Daily school-wide attendance percentage">
+          <AreaTrendChart
+            data={charts?.attendance7Days || []}
+            color="#10b981"
+            maxFixed={100}
+            formatValue={(v) => `${v}%`}
+          />
+        </Card>
+
+        <Card title="Fee Collection Overview" subtitle="Collected fees vs outstanding student balance">
+          <DonutChart
+            segments={[
+              { label: 'Collected Fees', value: fees?.totalCollected || 0, color: '#10b981' },
+              { label: 'Pending Balance', value: fees?.totalPending || 0, color: '#f43f5e' },
+            ]}
+            centerLabel="Total Billed"
+            centerValue={`₹${Number((fees?.totalCollected || 0) + (fees?.totalPending || 0)).toLocaleString('en-IN')}`}
+            formatValue={(v) => `₹${Number(v).toLocaleString('en-IN')}`}
+          />
+        </Card>
+
+        <Card title="Monthly Fee Collection (Last 6 Months)" subtitle="Captured online & offline fee payments">
+          <BarChart
+            data={charts?.monthlyFeeCollection || []}
+            color="#2563eb"
+            formatValue={(v) => `₹${Number(v).toLocaleString('en-IN')}`}
+          />
+        </Card>
+
+        <Card title="Active Students by Class" subtitle="Class-wise enrolled student distribution">
+          <BarChart
+            data={charts?.classDistribution || []}
+            color="#6366f1"
+            emptyText="No class enrollment data yet"
+          />
         </Card>
       </div>
 

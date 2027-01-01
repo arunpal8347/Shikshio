@@ -1,7 +1,7 @@
 export const env = {
   APP_NAME: import.meta.env.VITE_APP_NAME || 'Shikshio',
   APP_TAGLINE: import.meta.env.VITE_APP_TAGLINE || 'Run your school, simply.',
-  APP_LOGO: '/shikshio-logo.jpg',
+  APP_LOGO: '/favicon.png',
   APP_PARENT_COMPANY: import.meta.env.VITE_APP_PARENT_COMPANY || 'Fluxian',
   APP_PARENT_URL: import.meta.env.VITE_APP_PARENT_URL || 'https://fluxian.in',
   APP_SUPPORT_EMAIL: import.meta.env.VITE_APP_SUPPORT_EMAIL || 'admin@shikshio.in',

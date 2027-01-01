@@ -23,8 +23,25 @@ export function createDashboardController() {
         const todayStr = now.toISOString().slice(0, 10);
         const startOfToday = new Date(`${todayStr}T00:00:00.000Z`);
         const startOfMonth = new Date(now.getFullYear(), now.getMonth(), 1);
+        const sixMonthsAgo = new Date(now.getFullYear(), now.getMonth() - 5, 1);
+        const sevenDaysAgo = new Date(startOfToday.getTime() - 6 * 24 * 60 * 60 * 1000);
         const dayNames = ['sunday', 'monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday'];
         const currentDayOfWeek = dayNames[now.getDay()];
+
+        // Build continuous 6-month label skeleton helper
+        const buildMonthlySeries = (aggRows) => {
+          const map = new Map(aggRows.map((r) => [`${r._id.year}-${String(r._id.month).padStart(2, '0')}`, r.total]));
+          const series = [];
+          for (let i = 5; i >= 0; i -= 1) {
+            const d = new Date(now.getFullYear(), now.getMonth() - i, 1);
+            const key = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
+            series.push({
+              label: d.toLocaleDateString('en-IN', { month: 'short' }),
+              value: map.get(key) || 0,
+            });
+          }
+          return series;
+        };
 
         // 1. Super Admin or School Admin
         if (role === 'school_admin') {
@@ -38,6 +55,9 @@ export function createDashboardController() {
             staffAttendanceToday,
             recentNotices,
             school,
+            monthlyFeesAgg,
+            attendance7Agg,
+            classDistAgg,
           ] = await Promise.all([
             Student.countDocuments({ status: 'active' }),
             Teacher.countDocuments({ status: 'active' }),
@@ -62,6 +82,33 @@ export function createDashboardController() {
               .sort('-publishedAt')
               .limit(5),
             School.findById(req.schoolId).select('name slug status subscriptionEndsAt'),
+            FeePayment.aggregate([
+              { $match: { schoolId: req.schoolId, status: 'captured', createdAt: { $gte: sixMonthsAgo } } },
+              {
+                $group: {
+                  _id: { year: { $year: '$createdAt' }, month: { $month: '$createdAt' } },
+                  total: { $sum: '$amount' },
+                },
+              },
+            ]),
+            Attendance.aggregate([
+              { $match: { schoolId: req.schoolId, date: { $gte: sevenDaysAgo, $lte: startOfToday } } },
+              {
+                $group: {
+                  _id: { day: { $dateToString: { format: '%Y-%m-%d', date: '$date' } }, status: '$status' },
+                  count: { $sum: 1 },
+                },
+              },
+            ]),
+            Student.aggregate([
+              { $match: { schoolId: req.schoolId, status: 'active' } },
+              { $group: { _id: '$classId', count: { $sum: 1 } } },
+              { $lookup: { from: 'classes', localField: '_id', foreignField: '_id', as: 'cls' } },
+              { $unwind: { path: '$cls', preserveNullAndEmptyArrays: true } },
+              { $project: { name: { $ifNull: ['$cls.name', 'Unassigned'] }, order: { $ifNull: ['$cls.order', 999] }, count: 1 } },
+              { $sort: { order: 1, name: 1 } },
+              { $limit: 12 },
+            ]),
           ]);
 
           let stdPresent = 0;
@@ -84,6 +131,27 @@ export function createDashboardController() {
           }
           const staffAttendancePct = staffTotal > 0 ? Math.round((staffPresent / staffTotal) * 100) : 0;
 
+          // Build continuous 7-day attendance rate trend
+          const attDayMap = new Map();
+          for (const row of attendance7Agg) {
+            const cur = attDayMap.get(row._id.day) || { present: 0, total: 0 };
+            cur.total += row.count;
+            if (['present', 'late', 'half_day'].includes(row._id.status)) cur.present += row.count;
+            attDayMap.set(row._id.day, cur);
+          }
+          const attendance7Days = [];
+          for (let i = 6; i >= 0; i -= 1) {
+            const d = new Date(startOfToday.getTime() - i * 24 * 60 * 60 * 1000);
+            const key = d.toISOString().slice(0, 10);
+            const stat = attDayMap.get(key) || { present: 0, total: 0 };
+            attendance7Days.push({
+              label: d.toLocaleDateString('en-IN', { weekday: 'short' }),
+              value: stat.total > 0 ? Math.round((stat.present / stat.total) * 100) : 0,
+              present: stat.present,
+              total: stat.total,
+            });
+          }
+
           return successResponse(res, {
             role,
             metrics: {
@@ -97,6 +165,11 @@ export function createDashboardController() {
               },
               studentAttendanceToday: { present: stdPresent, total: stdTotal, percentage: studentAttendancePct },
               staffAttendanceToday: { present: staffPresent, total: staffTotal, percentage: staffAttendancePct },
+            },
+            charts: {
+              monthlyFeeCollection: buildMonthlySeries(monthlyFeesAgg),
+              attendance7Days,
+              classDistribution: classDistAgg.map((c) => ({ label: c.name, value: c.count })),
             },
             subscription: {
               status: school?.status,
@@ -114,6 +187,9 @@ export function createDashboardController() {
             totalPendingAggregate,
             defaultersCount,
             recentPayments,
+            monthlyFeesAgg,
+            modeBreakdownAgg,
+            totalCollectedAgg,
           ] = await Promise.all([
             FeePayment.aggregate([
               { $match: { schoolId: req.schoolId, status: 'captured', createdAt: { $gte: startOfToday } } },
@@ -132,7 +208,33 @@ export function createDashboardController() {
               .sort('-createdAt')
               .limit(10)
               .populate('studentId', 'name admissionNo'),
+            FeePayment.aggregate([
+              { $match: { schoolId: req.schoolId, status: 'captured', createdAt: { $gte: sixMonthsAgo } } },
+              {
+                $group: {
+                  _id: { year: { $year: '$createdAt' }, month: { $month: '$createdAt' } },
+                  total: { $sum: '$amount' },
+                },
+              },
+            ]),
+            FeePayment.aggregate([
+              { $match: { schoolId: req.schoolId, status: 'captured' } },
+              { $group: { _id: '$mode', total: { $sum: '$amount' } } },
+            ]),
+            FeePayment.aggregate([
+              { $match: { schoolId: req.schoolId, status: 'captured' } },
+              { $group: { _id: null, total: { $sum: '$amount' } } },
+            ]),
           ]);
+
+          const modeColors = {
+            online: '#2563eb',
+            razorpay: '#2563eb',
+            cash: '#10b981',
+            upi: '#8b5cf6',
+            cheque: '#f59e0b',
+            bank_transfer: '#06b6d4',
+          };
 
           return successResponse(res, {
             role,
@@ -140,7 +242,16 @@ export function createDashboardController() {
               todayCollection: todayCollection[0]?.total || 0,
               monthCollection: monthCollection[0]?.total || 0,
               totalPending: totalPendingAggregate[0]?.totalPending || 0,
+              totalCollected: totalCollectedAgg[0]?.total || 0,
               defaultersCount,
+            },
+            charts: {
+              monthlyFeeCollection: buildMonthlySeries(monthlyFeesAgg),
+              modeBreakdown: modeBreakdownAgg.map((m) => ({
+                label: String(m._id || 'Other').toUpperCase(),
+                value: m.total,
+                color: modeColors[String(m._id || '').toLowerCase()] || '#64748b',
+              })),
             },
             recentPayments,
           });

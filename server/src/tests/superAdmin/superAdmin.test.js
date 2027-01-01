@@ -403,4 +403,70 @@ describe('Super Admin — Audit Logs', () => {
     expect(schRes.body.data.absentNotificationsEnabled).toBe(false);
     expect(schRes.body.data.feeReceiptEmailEnabled).toBe(true);
   });
+
+  test('remote school support: profile edit, razorpay configure/toggle/test (secrets masked), and unlock users', async () => {
+    const { token } = await loginSuperAdmin();
+    const school = await createTestSchool({ name: 'Support Academy', slug: 'support-acad' });
+
+    // Edit profile
+    const profRes = await request
+      .put(`/api/v1/super-admin/schools/${school._id}/profile`)
+      .set('Host', 'admin.localhost')
+      .set('Authorization', `Bearer ${token}`)
+      .send({ name: 'Support Academy Pro', city: 'Lucknow', attendanceLockDays: 14 });
+    expect(profRes.status).toBe(200);
+    expect(profRes.body.data.name).toBe('Support Academy Pro');
+    expect(profRes.body.data.attendanceLockDays).toBe(14);
+
+    // Configure school Razorpay from Super Admin
+    const rzpPut = await request
+      .put(`/api/v1/super-admin/schools/${school._id}/razorpay`)
+      .set('Host', 'admin.localhost')
+      .set('Authorization', `Bearer ${token}`)
+      .send({
+        keyId: 'rzp_test_SAHelp1234',
+        keySecret: 'super_secret_val',
+        webhookSecret: 'whsec_help_val',
+        mode: 'test',
+        isEnabled: true,
+      });
+    expect(rzpPut.status).toBe(200);
+    expect(rzpPut.body.data.isConfigured).toBe(true);
+    expect(rzpPut.body.data.maskedKeyId).not.toContain('SAHelp');
+
+    // Toggle online fee payment OFF
+    const togRes = await request
+      .patch(`/api/v1/super-admin/schools/${school._id}/razorpay/toggle`)
+      .set('Host', 'admin.localhost')
+      .set('Authorization', `Bearer ${token}`)
+      .send({ enabled: false });
+    expect(togRes.status).toBe(200);
+    expect(togRes.body.data.isEnabled).toBe(false);
+
+    // Test connection
+    const testRes = await request
+      .post(`/api/v1/super-admin/schools/${school._id}/razorpay/test`)
+      .set('Host', 'admin.localhost')
+      .set('Authorization', `Bearer ${token}`);
+    expect(testRes.status).toBe(200);
+
+    // Verify GET school diagnostics hides raw secrets
+    const detailRes = await request
+      .get(`/api/v1/super-admin/schools/${school._id}`)
+      .set('Host', 'admin.localhost')
+      .set('Authorization', `Bearer ${token}`);
+    expect(detailRes.status).toBe(200);
+    expect(detailRes.body.data.razorpaySettings.isConfigured).toBe(true);
+    expect(detailRes.body.data.razorpaySettings.isEnabled).toBe(false);
+    expect(JSON.stringify(detailRes.body.data)).not.toContain('super_secret_val');
+    expect(JSON.stringify(detailRes.body.data)).not.toContain('whsec_help_val');
+
+    // Unlock users / reset sessions
+    const unlockRes = await request
+      .post(`/api/v1/super-admin/schools/${school._id}/unlock-users`)
+      .set('Host', 'admin.localhost')
+      .set('Authorization', `Bearer ${token}`)
+      .send({ forceLogoutAll: true });
+    expect(unlockRes.status).toBe(200);
+  });
 });

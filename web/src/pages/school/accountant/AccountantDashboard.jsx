@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { api } from '../../../services/api.js';
 import { downloadReceiptPdf, viewReceiptPdf } from '../../../utils/downloadReceipt.js';
 import { Card, Button } from '../../../components/Card.jsx';
+import { BarChart, DonutChart } from '../../../components/Charts.jsx';
 import { Table } from '../../../components/Modal.jsx';
 
 export function AccountantDashboard() {
@@ -26,7 +27,7 @@ export function AccountantDashboard() {
     return <div className="p-8 text-center text-slate-500">Loading accounting metrics...</div>;
   }
 
-  const { metrics, recentPayments = [] } = data || {};
+  const { metrics, charts, recentPayments = [] } = data || {};
 
   return (
     <div className="space-y-6">
@@ -54,6 +55,26 @@ export function AccountantDashboard() {
         <Card className="border-l-4 border-l-amber-500">
           <div className="text-xs font-semibold text-slate-500 uppercase">Defaulters Count</div>
           <div className="text-2xl font-extrabold text-slate-900 mt-1">{metrics?.defaultersCount || 0}</div>
+        </Card>
+      </div>
+
+      {/* Graphical Overview Charts */}
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+        <Card title="Monthly Fee Collections (Last 6 Months)" subtitle="Captured payments trend">
+          <BarChart
+            data={charts?.monthlyFeeCollection || []}
+            color="#059669"
+            formatValue={(v) => `₹${Number(v).toLocaleString('en-IN')}`}
+          />
+        </Card>
+
+        <Card title="Collection by Payment Mode" subtitle="Online Razorpay vs Cash / UPI / Cheque">
+          <DonutChart
+            segments={charts?.modeBreakdown || []}
+            centerLabel="Collected"
+            centerValue={`₹${Number(metrics?.totalCollected || 0).toLocaleString('en-IN')}`}
+            formatValue={(v) => `₹${Number(v).toLocaleString('en-IN')}`}
+          />
         </Card>
       </div>
 

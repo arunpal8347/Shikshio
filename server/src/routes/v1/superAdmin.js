@@ -51,7 +51,12 @@ export function createSuperAdminRoutes(env) {
   router.post('/schools', apiWriteLimiter, ...auth, schoolController.createManualSchool);
   router.get('/schools/export/csv', ...auth, schoolController.exportSchoolsCsv);
   router.get('/schools/:id', ...auth, schoolController.getById);
+  router.put('/schools/:id/profile', apiWriteLimiter, ...auth, schoolController.updateProfile);
   router.put('/schools/:id/admin-email', apiWriteLimiter, ...auth, schoolController.updateAdminEmail);
+  router.put('/schools/:id/razorpay', apiWriteLimiter, ...auth, schoolController.updateRazorpay);
+  router.patch('/schools/:id/razorpay/toggle', apiWriteLimiter, ...auth, schoolController.toggleRazorpay);
+  router.post('/schools/:id/razorpay/test', apiWriteLimiter, ...auth, schoolController.testRazorpay);
+  router.post('/schools/:id/unlock-users', apiWriteLimiter, ...auth, schoolController.unlockUsers);
   router.post('/schools/:id/pause', apiWriteLimiter, ...auth, schoolController.pause);
   router.post('/schools/:id/resume', apiWriteLimiter, ...auth, schoolController.resume);
   router.post('/schools/:id/suspend', apiWriteLimiter, ...auth, schoolController.suspend);

@@ -5,11 +5,17 @@ import School from '../models/School.js';
 import User from '../models/User.js';
 import RefreshToken from '../models/RefreshToken.js';
 import Plan from '../models/Plan.js';
+import Class from '../models/Class.js';
+import AuditLog from '../models/AuditLog.js';
 import PlatformSettings from '../models/PlatformSettings.js';
 import SubscriptionPayment from '../models/SubscriptionPayment.js';
+import SchoolPaymentSettings from '../models/SchoolPaymentSettings.js';
+import FeePayment from '../models/FeePayment.js';
 import { writeAuditLog } from '../services/auditService.js';
 import { sendEmail } from '../services/emailService.js';
-import { generateToken, hashToken } from '../utils/crypto.js';
+import { getDecryptedSchoolPaymentSettings } from '../services/feeService.js';
+import { RazorpayService } from '../services/razorpayService.js';
+import { generateToken, hashToken, encrypt, maskString } from '../utils/crypto.js';
 import { escapeRegex, escapeHtml } from '../utils/sanitize.js';
 import { sanitizeFormula } from '../utils/csvSanitizer.js';
 import { slugSchema } from '../utils/slugValidator.js';
@@ -86,24 +92,78 @@ export function createSchoolController(env) {
         const school = await School.findById(req.params.id).populate('planId');
         if (!school) throw new AppError('School not found', 404);
 
-        // Get counts
-        const [studentCount, teacherCount, lastAdminLogin] = await Promise.all([
+        const [
+          studentCount,
+          teacherCount,
+          parentCount,
+          classCount,
+          lastAdminLogin,
+          staffUsers,
+          feeCollectedAgg,
+          paymentSettings,
+          payments,
+          recentAuditLogs,
+        ] = await Promise.all([
           User.countDocuments({ schoolId: school._id, role: 'student', status: 'active' }).setOptions({ _skipTenantCheck: true }),
           User.countDocuments({ schoolId: school._id, role: 'teacher', status: 'active' }).setOptions({ _skipTenantCheck: true }),
+          User.countDocuments({ schoolId: school._id, role: 'parent', status: 'active' }).setOptions({ _skipTenantCheck: true }),
+          Class.countDocuments({ schoolId: school._id }).setOptions({ _skipTenantCheck: true }),
           User.findOne({ schoolId: school._id, role: 'school_admin' })
             .select('lastLoginAt name email')
             .sort('-lastLoginAt')
             .setOptions({ _skipTenantCheck: true }),
+          User.find({ schoolId: school._id, role: { $in: ['school_admin', 'accountant'] } })
+            .select('name role loginId email mobile status lastLoginAt loginAttempts lockUntil')
+            .sort('role createdAt')
+            .setOptions({ _skipTenantCheck: true })
+            .lean(),
+          FeePayment.aggregate([
+            { $match: { schoolId: school._id, status: 'captured' } },
+            { $group: { _id: null, total: { $sum: '$amount' } } },
+          ]).option({ _skipTenantCheck: true }),
+          SchoolPaymentSettings.findOne({ schoolId: school._id }).setOptions({ _skipTenantCheck: true }),
+          SubscriptionPayment.find({ schoolId: school._id }).sort('-createdAt').limit(10),
+          AuditLog.find({ schoolId: school._id }).sort('-createdAt').limit(12).setOptions({ _skipTenantCheck: true }).lean(),
         ]);
 
-        const payments = await SubscriptionPayment.find({ schoolId: school._id })
-          .sort('-createdAt')
-          .limit(10);
+        const webhookUrl = `${env.buildSchoolUrl(school.slug)}/api/v1/webhooks/razorpay/school/${school._id}`;
+        let maskedKeyId = '';
+        if (paymentSettings?.isConfigured && paymentSettings.encryptedKeyId) {
+          try {
+            const creds = await getDecryptedSchoolPaymentSettings(school._id, env);
+            if (creds?.keyId) maskedKeyId = maskString(creds.keyId);
+          } catch {
+            maskedKeyId = '****';
+          }
+        }
 
         return successResponse(res, {
           school,
-          stats: { studentCount, teacherCount, lastAdminLogin },
+          stats: {
+            studentCount,
+            teacherCount,
+            parentCount,
+            classCount,
+            totalFeesCollected: feeCollectedAgg[0]?.total || 0,
+            lastAdminLogin,
+          },
+          razorpaySettings: {
+            isConfigured: Boolean(paymentSettings?.isConfigured),
+            isEnabled: paymentSettings?.isConfigured ? paymentSettings.isEnabled !== false : false,
+            mode: paymentSettings?.mode || 'test',
+            maskedKeyId,
+            hasKeySecret: Boolean(paymentSettings?.encryptedKeySecret),
+            hasWebhookSecret: Boolean(paymentSettings?.encryptedWebhookSecret),
+            lastTestedAt: paymentSettings?.lastTestedAt || null,
+            testResult: paymentSettings?.testResult || '',
+            webhookUrl,
+          },
+          staffUsers: staffUsers.map((u) => ({
+            ...u,
+            isLocked: Boolean(u.lockUntil && new Date(u.lockUntil) > new Date()),
+          })),
           recentPayments: payments,
+          recentAuditLogs,
         });
       } catch (err) {
         next(err);
@@ -769,6 +829,289 @@ export function createSchoolController(env) {
         res.setHeader('Content-Disposition', 'attachment; filename="shikshio-schools-export.csv"');
         return res.send(csv);
       } catch (err) {
+        next(err);
+      }
+    },
+
+    /**
+     * PUT /api/v1/super-admin/schools/:id/profile
+     * Remote support: Super Admin edits school profile, contact & attendance settings.
+     */
+    async updateProfile(req, res, next) {
+      try {
+        if (!mongoose.Types.ObjectId.isValid(req.params.id)) {
+          throw new AppError('Invalid school ID', 400);
+        }
+        const schema = z.object({
+          name: z.string().min(2).max(150).trim().optional(),
+          address: z.string().max(300).trim().optional(),
+          city: z.string().max(80).trim().optional(),
+          state: z.string().max(80).trim().optional(),
+          pincode: z.string().max(15).trim().optional(),
+          phone: z.string().max(25).trim().optional(),
+          email: z.string().email().trim().toLowerCase().or(z.literal('')).optional(),
+          gstNumber: z.string().max(30).trim().optional(),
+          adminName: z.string().min(2).max(100).trim().optional(),
+          adminMobile: z.string().max(20).trim().optional(),
+          attendanceLockDays: z.coerce.number().int().min(1).max(90).optional(),
+        }).strict();
+
+        const data = schema.parse(req.body);
+        const school = await School.findById(req.params.id);
+        if (!school) throw new AppError('School not found', 404);
+
+        Object.assign(school, data);
+        await school.save();
+
+        await writeAuditLog({
+          action: 'super_admin_school_profile_updated',
+          category: 'school',
+          userId: req.user.id,
+          userName: req.user.email,
+          userRole: 'super_admin',
+          targetType: 'School',
+          targetId: school._id,
+          targetName: school.name,
+          details: Object.keys(data),
+          ip: req.ip,
+          requestId: req.id,
+          schoolId: school._id,
+        });
+
+        return successResponse(res, school, 'School profile updated');
+      } catch (err) {
+        if (err instanceof z.ZodError) {
+          return res.status(400).json({ success: false, message: 'Validation error', errors: err.issues });
+        }
+        next(err);
+      }
+    },
+
+    /**
+     * PUT /api/v1/super-admin/schools/:id/razorpay
+     * Remote support: Super Admin configures or fixes a school's own Razorpay fee gateway.
+     */
+    async updateRazorpay(req, res, next) {
+      try {
+        if (!mongoose.Types.ObjectId.isValid(req.params.id)) {
+          throw new AppError('Invalid school ID', 400);
+        }
+        const schema = z.object({
+          keyId: z
+            .string()
+            .trim()
+            .regex(/^rzp_(test|live)_[A-Za-z0-9_]+$/, 'Invalid Razorpay Key ID (must start with rzp_test_ or rzp_live_)'),
+          keySecret: z.string().trim().optional().default(''),
+          webhookSecret: z.string().trim().optional().default(''),
+          mode: z.enum(['test', 'live']).default('test'),
+          isEnabled: z.boolean().optional().default(true),
+        }).strict();
+
+        const data = schema.parse(req.body);
+        const school = await School.findById(req.params.id);
+        if (!school) throw new AppError('School not found', 404);
+
+        const existing = await SchoolPaymentSettings.findOne({ schoolId: school._id }).setOptions({ _skipTenantCheck: true });
+        if (!existing && (!data.keySecret || !data.webhookSecret)) {
+          throw new AppError('Key Secret and Webhook Secret are required when configuring Razorpay for the first time', 400);
+        }
+
+        const updatePayload = {
+          encryptedKeyId: encrypt(data.keyId, env.ENCRYPTION_KEY),
+          mode: data.mode,
+          isConfigured: true,
+          isEnabled: data.isEnabled,
+          updatedBy: req.user.id,
+        };
+        if (data.keySecret) {
+          updatePayload.encryptedKeySecret = encrypt(data.keySecret, env.ENCRYPTION_KEY);
+        }
+        if (data.webhookSecret) {
+          updatePayload.encryptedWebhookSecret = encrypt(data.webhookSecret, env.ENCRYPTION_KEY);
+        }
+
+        await runWithTenant({ schoolId: school._id }, async () => {
+          await SchoolPaymentSettings.findOneAndUpdate(
+            { schoolId: school._id },
+            { $set: updatePayload },
+            { upsert: true, new: true }
+          );
+        });
+
+        await writeAuditLog({
+          action: 'super_admin_school_razorpay_updated',
+          category: 'settings',
+          userId: req.user.id,
+          userName: req.user.email,
+          userRole: 'super_admin',
+          targetType: 'School',
+          targetId: school._id,
+          targetName: school.name,
+          details: { mode: data.mode, isEnabled: data.isEnabled, maskedKeyId: maskString(data.keyId) },
+          ip: req.ip,
+          requestId: req.id,
+          schoolId: school._id,
+        });
+
+        return successResponse(res, {
+          isConfigured: true,
+          isEnabled: data.isEnabled,
+          mode: data.mode,
+          maskedKeyId: maskString(data.keyId),
+        }, 'School Razorpay gateway updated by Super Admin');
+      } catch (err) {
+        if (err instanceof z.ZodError) {
+          return res.status(400).json({ success: false, message: 'Validation error', errors: err.issues });
+        }
+        next(err);
+      }
+    },
+
+    /**
+     * PATCH /api/v1/super-admin/schools/:id/razorpay/toggle
+     * Remote support: Super Admin turns a school's online fee gateway ON or OFF.
+     */
+    async toggleRazorpay(req, res, next) {
+      try {
+        if (!mongoose.Types.ObjectId.isValid(req.params.id)) {
+          throw new AppError('Invalid school ID', 400);
+        }
+        const { enabled } = z.object({ enabled: z.boolean() }).strict().parse(req.body);
+        const school = await School.findById(req.params.id);
+        if (!school) throw new AppError('School not found', 404);
+
+        const settings = await SchoolPaymentSettings.findOne({ schoolId: school._id }).setOptions({ _skipTenantCheck: true });
+        if (!settings || !settings.isConfigured) {
+          throw new AppError('Configure school Razorpay keys before toggling online payments', 400);
+        }
+
+        await SchoolPaymentSettings.updateOne(
+          { _id: settings._id },
+          { $set: { isEnabled: enabled, updatedBy: req.user.id } }
+        ).setOptions({ _skipTenantCheck: true });
+
+        await writeAuditLog({
+          action: enabled ? 'super_admin_school_online_pay_enabled' : 'super_admin_school_online_pay_disabled',
+          category: 'settings',
+          userId: req.user.id,
+          userName: req.user.email,
+          userRole: 'super_admin',
+          targetType: 'School',
+          targetId: school._id,
+          targetName: school.name,
+          details: { isEnabled: enabled },
+          ip: req.ip,
+          requestId: req.id,
+          schoolId: school._id,
+        });
+
+        return successResponse(res, { isEnabled: enabled }, `Online fee payment ${enabled ? 'enabled' : 'paused'} for ${school.name}`);
+      } catch (err) {
+        if (err instanceof z.ZodError) {
+          return res.status(400).json({ success: false, message: 'Validation error', errors: err.issues });
+        }
+        next(err);
+      }
+    },
+
+    /**
+     * POST /api/v1/super-admin/schools/:id/razorpay/test
+     * Remote support: Super Admin tests a school's configured Razorpay keys.
+     */
+    async testRazorpay(req, res, next) {
+      try {
+        if (!mongoose.Types.ObjectId.isValid(req.params.id)) {
+          throw new AppError('Invalid school ID', 400);
+        }
+        const school = await School.findById(req.params.id);
+        if (!school) throw new AppError('School not found', 404);
+
+        const creds = await getDecryptedSchoolPaymentSettings(school._id, env);
+        if (!creds) throw new AppError('School Razorpay credentials are not configured yet', 400);
+
+        let testResult = '';
+        if (env.isTest) {
+          testResult = 'Connection successful (test environment)';
+        } else {
+          const result = await RazorpayService.testSchoolCredentials({
+            keyId: creds.keyId,
+            keySecret: creds.keySecret,
+          });
+          if (!result.success) {
+            await SchoolPaymentSettings.updateOne(
+              { schoolId: school._id },
+              { $set: { testResult: `Failed: ${result.message}`, lastTestedAt: new Date() } }
+            ).setOptions({ _skipTenantCheck: true });
+            return errorResponse(res, `Connection test failed: ${result.message}`, 400);
+          }
+          testResult = 'Connection successful';
+        }
+
+        await SchoolPaymentSettings.updateOne(
+          { schoolId: school._id },
+          { $set: { testResult, lastTestedAt: new Date() } }
+        ).setOptions({ _skipTenantCheck: true });
+
+        return successResponse(res, { testResult, testedAt: new Date() }, testResult);
+      } catch (err) {
+        next(err);
+      }
+    },
+
+    /**
+     * POST /api/v1/super-admin/schools/:id/unlock-users
+     * Remote support: Unlock locked school accounts or force session reset.
+     */
+    async unlockUsers(req, res, next) {
+      try {
+        if (!mongoose.Types.ObjectId.isValid(req.params.id)) {
+          throw new AppError('Invalid school ID', 400);
+        }
+        const { userId, forceLogoutAll } = z.object({
+          userId: z.string().regex(/^[0-9a-fA-F]{24}$/).optional(),
+          forceLogoutAll: z.boolean().optional().default(false),
+        }).strict().parse(req.body || {});
+
+        const school = await School.findById(req.params.id);
+        if (!school) throw new AppError('School not found', 404);
+
+        const filter = { schoolId: school._id };
+        if (userId) filter._id = userId;
+
+        const updateOp = { $set: { loginAttempts: 0, lockUntil: null } };
+        if (forceLogoutAll) {
+          updateOp.$inc = { tokenVersion: 1 };
+        }
+
+        const result = await User.updateMany(filter, updateOp).setOptions({ _skipTenantCheck: true });
+        if (forceLogoutAll) {
+          await RefreshToken.deleteMany(userId ? { schoolId: school._id, userId } : { schoolId: school._id });
+        }
+
+        await writeAuditLog({
+          action: forceLogoutAll ? 'super_admin_school_sessions_reset' : 'super_admin_school_users_unlocked',
+          category: 'auth',
+          userId: req.user.id,
+          userName: req.user.email,
+          userRole: 'super_admin',
+          targetType: 'School',
+          targetId: school._id,
+          targetName: school.name,
+          details: { modifiedCount: result.modifiedCount || 0, forceLogoutAll },
+          ip: req.ip,
+          requestId: req.id,
+          schoolId: school._id,
+        });
+
+        return successResponse(
+          res,
+          { modifiedCount: result.modifiedCount || 0 },
+          forceLogoutAll ? 'Accounts unlocked & active sessions reset' : 'Locked accounts unlocked'
+        );
+      } catch (err) {
+        if (err instanceof z.ZodError) {
+          return res.status(400).json({ success: false, message: 'Validation error', errors: err.issues });
+        }
         next(err);
       }
     },
