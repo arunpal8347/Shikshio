@@ -21,7 +21,7 @@ import { Footer } from '../components/Footer.js';
 export function AdminFeesScreen() {
   const { user } = useAuth();
   const { colors } = useTheme();
-  const isAdmin = user?.role === 'school_admin';
+  const isAdmin = false;
 
   const [tab, setTab] = useState('collect');
   const [students, setStudents] = useState([]);

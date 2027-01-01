@@ -18,15 +18,8 @@ import { TimetableScreen } from '../screens/TimetableScreen.js';
 import { ResultsScreen } from '../screens/ResultsScreen.js';
 import { LibraryScreen } from '../screens/LibraryScreen.js';
 import { SalaryScreen } from '../screens/SalaryScreen.js';
-import { AdminDashboardScreen } from '../screens/AdminDashboardScreen.js';
 import { AccountantDashboardScreen } from '../screens/AccountantDashboardScreen.js';
-import { AdminStudentsScreen } from '../screens/AdminStudentsScreen.js';
-import { AdminTeachersScreen } from '../screens/AdminTeachersScreen.js';
-import { AdminAcademicsScreen } from '../screens/AdminAcademicsScreen.js';
 import { AdminFeesScreen } from '../screens/AdminFeesScreen.js';
-import { AdminRazorpayScreen } from '../screens/AdminRazorpayScreen.js';
-import { AdminSubscriptionScreen } from '../screens/AdminSubscriptionScreen.js';
-import { AdminSettingsScreen } from '../screens/AdminSettingsScreen.js';
 import { ExamsManageScreen } from '../screens/ExamsManageScreen.js';
 import { StudentProfileScreen } from '../screens/StudentProfileScreen.js';
 
@@ -71,11 +64,9 @@ export function AppNavigator() {
     );
   }
 
-  // 4. Authenticated -> Role Main Dashboard + Feature Screens
+  // 4. Authenticated -> Role Main Dashboard + Feature Screens (Student, Parent, Teacher, Accountant only)
   const getInitialDashboard = () => {
     switch (user?.role) {
-      case 'school_admin':
-        return AdminDashboardScreen;
       case 'accountant':
         return AccountantDashboardScreen;
       case 'parent':
@@ -111,13 +102,7 @@ export function AppNavigator() {
       <Stack.Screen name="Salary" component={SalaryScreen} />
       <Stack.Screen name="StudentProfile" component={StudentProfileScreen} options={{ title: 'Student ID Card' }} />
       <Stack.Screen name="ExamsManage" component={ExamsManageScreen} options={{ title: 'Exams & Marks' }} />
-      <Stack.Screen name="AdminStudents" component={AdminStudentsScreen} options={{ title: 'Manage Students' }} />
-      <Stack.Screen name="AdminTeachers" component={AdminTeachersScreen} options={{ title: 'Manage Faculty' }} />
-      <Stack.Screen name="AdminAcademics" component={AdminAcademicsScreen} options={{ title: 'Academics' }} />
       <Stack.Screen name="AdminFees" component={AdminFeesScreen} options={{ title: 'Fee Counter & Reports' }} />
-      <Stack.Screen name="AdminRazorpay" component={AdminRazorpayScreen} options={{ title: 'Razorpay Setup' }} />
-      <Stack.Screen name="AdminSubscription" component={AdminSubscriptionScreen} options={{ title: 'ERP Subscription' }} />
-      <Stack.Screen name="AdminSettings" component={AdminSettingsScreen} options={{ title: 'School Profile' }} />
     </Stack.Navigator>
   );
 }

@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState } from 'react';
 import {
   View,
   Text,
@@ -22,11 +22,10 @@ const ROLES = [
   { id: 'parent', label: 'Parent', isMobile: true },
   { id: 'teacher', label: 'Teacher', isMobile: true },
   { id: 'accountant', label: 'Accountant', isMobile: false },
-  { id: 'school_admin', label: 'Admin', isMobile: false },
 ];
 
 export function LoginScreen() {
-  const { login, requestAdminOtp, verifyAdminOtp } = useAuth();
+  const { login } = useAuth();
   const { schoolSlug, schoolInfo, resolveMediaUrl, changeSchool } = useTenant();
   const { colors } = useTheme();
   const logoUri = resolveMediaUrl(schoolInfo?.logo);
@@ -34,70 +33,15 @@ export function LoginScreen() {
   const [selectedRole, setSelectedRole] = useState('student');
   const [loginId, setLoginId] = useState('');
   const [password, setPassword] = useState('');
-  const [otpSent, setOtpSent] = useState(false);
-  const [otp, setOtp] = useState('');
-  const [secondsLeft, setSecondsLeft] = useState(0);
-  const [notice, setNotice] = useState('');
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
 
-  const activeRoleConfig = ROLES.find((r) => r.id === selectedRole);
-  const isAdminOtpOnly = selectedRole === 'school_admin';
-
-  useEffect(() => {
-    if (!otpSent || secondsLeft <= 0) return;
-    const t = setInterval(() => {
-      setSecondsLeft((s) => (s > 0 ? s - 1 : 0));
-    }, 1000);
-    return () => clearInterval(t);
-  }, [otpSent, secondsLeft]);
-
-  const sendOtp = async () => {
-    setError('');
-    setNotice('');
-    if (!loginId.trim()) {
-      setError('Please enter your School Admin email address');
-      return;
-    }
-    setLoading(true);
-    try {
-      const res = await requestAdminOtp(loginId.trim());
-      setOtpSent(true);
-      setOtp('');
-      setSecondsLeft(res?.data?.resendCooldownSeconds || 60);
-      setNotice(res.message || '6-digit OTP sent. Valid for 1 minute.');
-    } catch (err) {
-      setError(err.response?.data?.message || 'Unable to send OTP');
-    } finally {
-      setLoading(false);
-    }
-  };
+  const activeRoleConfig = ROLES.find((r) => r.id === selectedRole) || ROLES[0];
 
   const handleLogin = async () => {
     setError('');
-    setNotice('');
     if (!loginId.trim()) {
       setError(`Please enter your ${activeRoleConfig.isMobile ? 'mobile number' : 'email'}`);
-      return;
-    }
-
-    if (isAdminOtpOnly) {
-      if (!otpSent) {
-        await sendOtp();
-        return;
-      }
-      if (!/^\d{6}$/.test(otp.trim())) {
-        setError('Enter the 6-digit OTP code');
-        return;
-      }
-      setLoading(true);
-      try {
-        await verifyAdminOtp(loginId.trim(), otp.trim());
-      } catch (err) {
-        setError(err.response?.data?.message || 'Invalid or expired OTP');
-      } finally {
-        setLoading(false);
-      }
       return;
     }
 
@@ -171,10 +115,6 @@ export function LoginScreen() {
                 onPress={() => {
                   setSelectedRole(role.id);
                   setError('');
-                  setOtpSent(false);
-                  setOtp('');
-                  setSecondsLeft(0);
-                  setNotice('');
                 }}
                 style={[styles.tab, selectedRole === role.id && styles.activeTab]}
               >
@@ -186,11 +126,10 @@ export function LoginScreen() {
           </ScrollView>
 
           {error ? <Text style={styles.errorBanner}>{error}</Text> : null}
-          {notice ? <Text style={[styles.errorBanner, { backgroundColor: '#ecfdf5', color: '#065f46', borderColor: '#a7f3d0' }]}>{notice}</Text> : null}
 
           <Input
             label={activeRoleConfig.isMobile ? 'Mobile Number' : 'Email Address'}
-            placeholder={activeRoleConfig.isMobile ? 'e.g. 9876543210' : 'e.g. admin@school.com'}
+            placeholder={activeRoleConfig.isMobile ? 'e.g. 9876543210' : 'e.g. accounts@school.com'}
             value={loginId}
             onChangeText={(txt) => {
               setLoginId(txt);
@@ -199,46 +138,19 @@ export function LoginScreen() {
             keyboardType={activeRoleConfig.isMobile ? 'phone-pad' : 'email-address'}
           />
 
-          {isAdminOtpOnly ? (
-            otpSent ? (
-              <View style={{ marginBottom: 10 }}>
-                <Input
-                  label={`Enter 6-Digit Gmail OTP (${secondsLeft > 0 ? `${secondsLeft}s` : 'Expired'})`}
-                  placeholder="123456"
-                  value={otp}
-                  onChangeText={(txt) => setOtp(txt.replace(/\D/g, '').slice(0, 6))}
-                  keyboardType="number-pad"
-                />
-                {secondsLeft === 0 ? (
-                  <TouchableOpacity onPress={sendOtp} disabled={loading}>
-                    <Text style={{ fontSize: 13, fontWeight: '700', color: '#2563eb' }}>Resend OTP</Text>
-                  </TouchableOpacity>
-                ) : (
-                  <Text style={{ fontSize: 12, color: colors.subtext }}>
-                    Resend available after {secondsLeft}s (max 5 / 15 min)
-                  </Text>
-                )}
-              </View>
-            ) : null
-          ) : (
-            <Input
-              label="Password"
-              placeholder="Enter password"
-              value={password}
-              onChangeText={(txt) => {
-                setPassword(txt);
-                if (error) setError('');
-              }}
-              secureTextEntry
-            />
-          )}
+          <Input
+            label="Password"
+            placeholder="Enter password"
+            value={password}
+            onChangeText={(txt) => {
+              setPassword(txt);
+              if (error) setError('');
+            }}
+            secureTextEntry
+          />
 
           <Button
-            title={
-              isAdminOtpOnly
-                ? otpSent ? 'Verify OTP & Sign In' : 'Send 6-Digit Gmail OTP'
-                : `Log in as ${activeRoleConfig.label}`
-            }
+            title={`Log in as ${activeRoleConfig.label}`}
             onPress={handleLogin}
             loading={loading}
           />

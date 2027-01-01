@@ -21,7 +21,7 @@ import { Footer } from '../components/Footer.js';
 export function ExamsManageScreen() {
   const { user } = useAuth();
   const { colors } = useTheme();
-  const isAdmin = user?.role === 'school_admin';
+  const isAdmin = false;
 
   const [exams, setExams] = useState([]);
   const [classes, setClasses] = useState([]);

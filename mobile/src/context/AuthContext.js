@@ -5,6 +5,8 @@ import { apiClient, registerSessionReplacedHandler } from '../services/api.js';
 
 const AuthContext = createContext(null);
 
+const BLOCKED_MOBILE_ROLES = new Set(['school_admin', 'super_admin']);
+
 export function AuthProvider({ children }) {
   const [user, setUser] = useState(null);
   const [token, setToken] = useState(null);
@@ -19,9 +21,17 @@ export function AuthProvider({ children }) {
         const savedMustChange = await storage.getItem('must_change_password');
 
         if (savedToken && savedUser) {
-          setToken(savedToken);
-          setUser(JSON.parse(savedUser));
-          setMustChangePassword(savedMustChange === 'true');
+          const parsed = JSON.parse(savedUser);
+          if (BLOCKED_MOBILE_ROLES.has(parsed?.role)) {
+            await storage.removeItem('access_token');
+            await storage.removeItem('refresh_token');
+            await storage.removeItem('auth_user');
+            await storage.removeItem('must_change_password');
+          } else {
+            setToken(savedToken);
+            setUser(parsed);
+            setMustChangePassword(savedMustChange === 'true');
+          }
         }
       } catch (err) {
         console.error('Failed to restore auth session', err);
@@ -40,6 +50,10 @@ export function AuthProvider({ children }) {
   }, []);
 
   const login = async (role, loginId, password) => {
+    if (BLOCKED_MOBILE_ROLES.has(role)) {
+      throw new Error('Admin access is only available on the web portal.');
+    }
+
     const res = await apiClient.post('/auth/login', {
       role,
       loginId: loginId.trim(),
@@ -49,6 +63,9 @@ export function AuthProvider({ children }) {
     const data = res.data.data;
     const receivedToken = data.accessToken;
     const receivedUser = data.user;
+    if (BLOCKED_MOBILE_ROLES.has(receivedUser?.role)) {
+      throw new Error('Admin access is only available on the web portal.');
+    }
     const needsPasswordChange = !!receivedUser?.mustChangePassword;
 
     await storage.setItem('access_token', receivedToken);
@@ -63,24 +80,6 @@ export function AuthProvider({ children }) {
     setMustChangePassword(needsPasswordChange);
 
     return { user: receivedUser, mustChangePassword: needsPasswordChange };
-  };
-
-  const requestAdminOtp = async (email) => {
-    const res = await apiClient.post('/auth/admin-otp/request', { email: email.trim() });
-    return res.data;
-  };
-
-  const verifyAdminOtp = async (email, otp) => {
-    const res = await apiClient.post('/auth/admin-otp/verify', { email: email.trim(), otp: otp.trim() });
-    const data = res.data.data;
-    await storage.setItem('access_token', data.accessToken);
-    if (data.refreshToken) await storage.setItem('refresh_token', data.refreshToken);
-    await storage.setItem('auth_user', JSON.stringify(data.user));
-    await storage.setItem('must_change_password', 'false');
-    setToken(data.accessToken);
-    setUser(data.user);
-    setMustChangePassword(false);
-    return { user: data.user, mustChangePassword: false };
   };
 
   const changePassword = async (oldPassword, newPassword) => {
@@ -126,8 +125,6 @@ export function AuthProvider({ children }) {
         isRestricted: !!token && mustChangePassword,
         isLoading,
         login,
-        requestAdminOtp,
-        verifyAdminOtp,
         changePassword,
         logout,
       }}

@@ -24,7 +24,7 @@ const MODES = ['bank_transfer', 'upi', 'cash', 'cheque'];
 export function SalaryScreen() {
   const { user } = useAuth();
   const { colors } = useTheme();
-  const canManage = user?.role === 'school_admin' || user?.role === 'accountant';
+  const canManage = user?.role === 'accountant';
 
   const [slips, setSlips] = useState([]);
   const [teachers, setTeachers] = useState([]);

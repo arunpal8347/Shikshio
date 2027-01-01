@@ -24,8 +24,8 @@ const TARGETS = ['all', 'student', 'parent', 'teacher', 'accountant'];
 export function NoticesScreen() {
   const { user } = useAuth();
   const { colors } = useTheme();
-  const canCreate = user?.role === 'school_admin' || user?.role === 'teacher';
-  const isAdmin = user?.role === 'school_admin';
+  const canCreate = user?.role === 'teacher';
+  const isAdmin = false;
 
   const [notices, setNotices] = useState([]);
   const [loading, setLoading] = useState(true);

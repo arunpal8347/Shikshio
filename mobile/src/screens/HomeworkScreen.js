@@ -24,7 +24,7 @@ export function HomeworkScreen({ route }) {
   const { colors } = useTheme();
   const paramStudentId = route?.params?.studentId;
   const isStudent = user?.role === 'student';
-  const isStaff = user?.role === 'school_admin' || user?.role === 'teacher';
+  const isStaff = user?.role === 'teacher';
 
   const [homework, setHomework] = useState([]);
   const [classes, setClasses] = useState([]);

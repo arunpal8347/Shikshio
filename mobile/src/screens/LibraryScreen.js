@@ -21,7 +21,7 @@ import { Footer } from '../components/Footer.js';
 export function LibraryScreen() {
   const { user } = useAuth();
   const { colors } = useTheme();
-  const isStaff = user?.role === 'school_admin' || user?.role === 'teacher';
+  const isStaff = user?.role === 'teacher';
 
   const [tab, setTab] = useState('books');
   const [books, setBooks] = useState([]);
