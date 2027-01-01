@@ -12,6 +12,7 @@ export function createSubscriptionRoutes(env) {
   const schoolAdminOnly = [authenticate(env), requireRole('school_admin')];
 
   router.get('/current', ...schoolAdminOnly, subController.getCurrent);
+  router.get('/payments', ...schoolAdminOnly, subController.listPayments);
   router.post('/renew/order', paymentOrderLimiter, ...schoolAdminOnly, subController.createRenewalOrder);
   router.post('/renew/verify', paymentVerifyLimiter, ...schoolAdminOnly, subController.verifyRenewal);
   router.get('/invoice/:paymentId', ...schoolAdminOnly, subController.downloadInvoice);

@@ -4,7 +4,7 @@ import Plan from '../models/Plan.js';
 import PlatformSettings from '../models/PlatformSettings.js';
 import SubscriptionPayment from '../models/SubscriptionPayment.js';
 import { RazorpayService } from '../services/razorpayService.js';
-import { generateSubscriptionInvoicePDF } from '../services/pdfService.js';
+import { generatePaymentSubscriptionReceiptPDF, resolveBillingIssuer } from '../services/pdfService.js';
 import { sendEmail } from '../services/emailService.js';
 import { writeAuditLog } from '../services/auditService.js';
 import { escapeHtml } from '../utils/sanitize.js';
@@ -211,38 +211,69 @@ export function createSubscriptionController(env) {
     },
 
     /**
+     * GET /api/v1/subscription/payments
+     * List all subscription payments & receipts for the logged-in school.
+     */
+    async listPayments(req, res, next) {
+      try {
+        const [payments, platform] = await Promise.all([
+          SubscriptionPayment.find({
+            schoolId: req.schoolId,
+            status: { $in: ['captured', 'manual'] },
+          })
+            .sort('-createdAt')
+            .populate('planId', 'name durationDays currency'),
+          PlatformSettings.getGlobal(),
+        ]);
+
+        const totalPaid = payments.reduce((sum, p) => sum + (Number(p.amount) || 0), 0);
+        const issuer = resolveBillingIssuer(platform, env);
+
+        return successResponse(res, {
+          payments: payments.map((p) => ({
+            _id: p._id,
+            invoiceNumber: `INV-${p._id.toString().slice(-8).toUpperCase()}`,
+            type: p.type,
+            planName: p.planId?.name || 'Annual Plan',
+            durationDays: p.planId?.durationDays || 365,
+            amount: p.amount,
+            currency: p.currency || 'INR',
+            status: p.status,
+            paymentRef: p.razorpayPaymentId || p.manualReference || p._id.toString(),
+            razorpayOrderId: p.razorpayOrderId || '',
+            date: p.verifiedAt || p.createdAt,
+          })),
+          totalPaid,
+          issuer,
+        });
+      } catch (err) {
+        next(err);
+      }
+    },
+
+    /**
      * GET /api/v1/subscription/invoice/:paymentId
      * Download subscription PDF invoice.
      */
     async downloadInvoice(req, res, next) {
       try {
-        const payment = await SubscriptionPayment.findOne({
-          _id: req.params.paymentId,
-          schoolId: req.schoolId,
-          status: { $in: ['captured', 'manual'] },
-        }).populate('planId');
+        const [payment, school, platform] = await Promise.all([
+          SubscriptionPayment.findOne({
+            _id: req.params.paymentId,
+            schoolId: req.schoolId,
+            status: { $in: ['captured', 'manual'] },
+          }).populate('planId'),
+          School.findById(req.schoolId),
+          PlatformSettings.getGlobal(),
+        ]);
 
-        if (!payment) throw new AppError('Invoice not found', 404);
+        if (!payment || !school) throw new AppError('Invoice not found', 404);
 
-        const school = await School.findById(req.schoolId);
-
-        const pdfBuffer = await generateSubscriptionInvoicePDF({
-          invoiceNumber: `INV-${payment._id.toString().slice(-8).toUpperCase()}`,
-          date: payment.verifiedAt || payment.createdAt,
-          schoolName: school.name,
-          schoolSlug: school.slug,
-          adminName: school.adminName,
-          adminEmail: school.adminEmail,
-          address: school.address,
-          planName: payment.planId?.name || 'Annual Plan',
-          durationDays: payment.planId?.durationDays || 365,
-          amount: payment.amount,
-          currency: payment.currency || 'INR',
-          paymentId: payment.razorpayPaymentId || payment.manualReference,
-          appName: env.APP_NAME,
-          parentCompany: env.APP_PARENT_COMPANY,
-          parentUrl: env.APP_PARENT_URL,
-          supportEmail: env.APP_SUPPORT_EMAIL,
+        const pdfBuffer = await generatePaymentSubscriptionReceiptPDF({
+          payment,
+          school,
+          platform,
+          env,
         });
 
         res.setHeader('Content-Type', 'application/pdf');

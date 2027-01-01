@@ -38,6 +38,7 @@ import { AcademicsPage } from './pages/school/admin/AcademicsPage.jsx';
 import { AttendancePage } from './pages/school/admin/AttendancePage.jsx';
 import { FeesPage } from './pages/school/admin/FeesPage.jsx';
 import { PaymentSettingsPage } from './pages/school/admin/PaymentSettingsPage.jsx';
+import { SubscriptionPage } from './pages/school/admin/SubscriptionPage.jsx';
 import { SettingsPage } from './pages/school/admin/SettingsPage.jsx';
 import { NoticesPage } from './pages/school/admin/NoticesPage.jsx';
 import { TimetablePage } from './pages/school/admin/TimetablePage.jsx';
@@ -246,6 +247,7 @@ export default function App() {
       { label: 'Notice Board', path: '/notices', icon: '📢' },
       { label: 'Fees & Billing', path: '/fees', icon: '💳' },
       { label: 'Razorpay Gateway', path: '/settings/payment', icon: '⚙️' },
+      { label: 'ERP Subscription', path: '/subscription', icon: '🧾' },
       { label: 'School Profile', path: '/settings', icon: '🏫' },
     ];
     dashboardRoute = <AdminDashboard />;
@@ -324,6 +326,10 @@ export default function App() {
                 element={user?.role === 'student' || user?.role === 'parent' ? <StudentFeesPage /> : <FeesPage />}
               />
               <Route path="/settings/payment" element={<PaymentSettingsPage />} />
+              <Route
+                path="/subscription"
+                element={user?.role === 'school_admin' ? <SubscriptionPage /> : <Navigate to="/" replace />}
+              />
               <Route path="/settings" element={<SettingsPage />} />
               <Route path="*" element={<Navigate to="/" replace />} />
             </Routes>

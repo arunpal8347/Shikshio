@@ -7,11 +7,15 @@ const __dirname = path.dirname(fileURLToPath(import.meta.url));
 dotenv.config({ path: path.resolve(__dirname, '../../../.env') });
 
 const envSchema = z.object({
-  // Branding
+  // Branding & Invoice Issuer
   APP_NAME: z.string().min(1, 'APP_NAME is required'),
   APP_PARENT_COMPANY: z.string().min(1).default('Fluxian'),
   APP_PARENT_URL: z.string().url().default('https://fluxian.in'),
   APP_SUPPORT_EMAIL: z.string().email('APP_SUPPORT_EMAIL must be a valid email'),
+  APP_OWNER_NAME: z.string().optional().default(''),
+  APP_COMPANY_PHONE: z.string().optional().default(''),
+  APP_COMPANY_ADDRESS: z.string().optional().default(''),
+  APP_COMPANY_GSTIN: z.string().optional().default(''),
 
   // Domains
   ROOT_DOMAIN: z.string().min(1, 'ROOT_DOMAIN is required'),

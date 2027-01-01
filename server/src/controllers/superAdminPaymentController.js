@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import SubscriptionPayment from '../models/SubscriptionPayment.js';
-import { generateSubscriptionInvoicePDF } from '../services/pdfService.js';
+import PlatformSettings from '../models/PlatformSettings.js';
+import { generatePaymentSubscriptionReceiptPDF } from '../services/pdfService.js';
 import { paginatedResponse } from '../utils/apiResponse.js';
 import { AppError } from '../middleware/errorHandler.js';
 
@@ -55,35 +56,25 @@ export function createPaymentController(env) {
      */
     async downloadInvoice(req, res, next) {
       try {
-        const payment = await SubscriptionPayment.findOne({
-          _id: req.params.id,
-          status: { $in: ['captured', 'manual'] },
-        })
-          .populate('schoolId')
-          .populate('planId');
+        const [payment, platform] = await Promise.all([
+          SubscriptionPayment.findOne({
+            _id: req.params.id,
+            status: { $in: ['captured', 'manual'] },
+          })
+            .populate('schoolId')
+            .populate('planId'),
+          PlatformSettings.getGlobal(),
+        ]);
 
         if (!payment || !payment.schoolId) {
           throw new AppError('Invoice not found', 404);
         }
 
-        const school = payment.schoolId;
-        const pdfBuffer = await generateSubscriptionInvoicePDF({
-          invoiceNumber: `INV-${payment._id.toString().slice(-8).toUpperCase()}`,
-          date: payment.verifiedAt || payment.createdAt,
-          schoolName: school.name,
-          schoolSlug: school.slug,
-          adminName: school.adminName,
-          adminEmail: school.adminEmail,
-          address: school.address,
-          planName: payment.planId?.name || 'Annual Plan',
-          durationDays: payment.planId?.durationDays || 365,
-          amount: payment.amount,
-          currency: payment.currency || 'INR',
-          paymentId: payment.razorpayPaymentId || payment.manualReference || payment._id.toString(),
-          appName: env.APP_NAME,
-          parentCompany: env.APP_PARENT_COMPANY,
-          parentUrl: env.APP_PARENT_URL,
-          supportEmail: env.APP_SUPPORT_EMAIL,
+        const pdfBuffer = await generatePaymentSubscriptionReceiptPDF({
+          payment,
+          school: payment.schoolId,
+          platform,
+          env,
         });
 
         res.setHeader('Content-Type', 'application/pdf');

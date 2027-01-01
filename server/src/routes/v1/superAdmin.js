@@ -23,7 +23,7 @@ export function createSuperAdminRoutes(env) {
   const dashboardController = createDashboardController(env);
   const auditLogController = createAuditLogController();
   const paymentController = createPaymentController(env);
-  const settingsController = createSuperAdminSettingsController();
+  const settingsController = createSuperAdminSettingsController(env);
 
   // Enforce super-admin subdomain
   router.use(requireTenantType('admin'));

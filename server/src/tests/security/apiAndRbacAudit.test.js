@@ -112,6 +112,7 @@ const DECLARED_ROUTE_POLICY = {
 
   // Subscription
   'GET /api/v1/subscription/current': { roles: ['school_admin'] },
+  'GET /api/v1/subscription/payments': { roles: ['school_admin'] },
   'POST /api/v1/subscription/renew/order': { roles: ['school_admin'] },
   'POST /api/v1/subscription/renew/verify': { roles: ['school_admin'] },
   'GET /api/v1/subscription/invoice/:paymentId': { roles: ['school_admin'] },

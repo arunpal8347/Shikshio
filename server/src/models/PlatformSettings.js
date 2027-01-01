@@ -13,6 +13,13 @@ const platformSettingsSchema = new mongoose.Schema(
     feeReminderEmailEnabled: { type: Boolean, default: true },   // ON by default
     subscriptionEmailEnabled: { type: Boolean, default: true },  // ON by default
     authEmailEnabled: { type: Boolean, default: true },          // ON by default
+    // Company & Owner Billing Details printed on all SaaS subscription receipts
+    billingCompanyName: { type: String, default: '' },
+    billingOwnerName: { type: String, default: '' },
+    billingPhone: { type: String, default: '' },
+    billingAddress: { type: String, default: '' },
+    billingGstin: { type: String, default: '' },
+    billingSupportEmail: { type: String, default: '' },
     updatedBy: { type: mongoose.Schema.Types.ObjectId, ref: 'SuperAdmin' },
   },
   { timestamps: true }

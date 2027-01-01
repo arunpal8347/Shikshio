@@ -488,4 +488,90 @@ describe('Phase 3: PDF Invoice Generation', () => {
     // PDF magic bytes: %PDF-
     expect(buffer.subarray(0, 5).toString()).toBe('%PDF-');
   });
+
+  test('school admin lists own subscription receipts, downloads PDF, and blocks cross-tenant/non-admin access', async () => {
+    const plan = await createTestPlan({ basePrice: 9999, offerPrice: null });
+    const schoolA = await createTestSchool({ slug: 'receipt-school-a', planId: plan._id, status: 'active' });
+    const schoolB = await createTestSchool({ slug: 'receipt-school-b', planId: plan._id, status: 'active' });
+
+    await runWithTenant({ schoolId: schoolA._id }, async () => {
+      await createTenantUser(schoolA._id, {
+        role: 'school_admin',
+        loginId: 'admin@receipt-a.com',
+        email: 'admin@receipt-a.com',
+        passwordHash: await argon2.hash('Pass1234!'),
+        mustChangePassword: false,
+      });
+      await createTenantUser(schoolA._id, {
+        role: 'teacher',
+        loginId: '9999888877',
+        passwordHash: await argon2.hash('Teacher1234!'),
+        mustChangePassword: false,
+      });
+    });
+
+    await runWithTenant({ schoolId: schoolB._id }, async () => {
+      await createTenantUser(schoolB._id, {
+        role: 'school_admin',
+        loginId: 'admin@receipt-b.com',
+        email: 'admin@receipt-b.com',
+        passwordHash: await argon2.hash('Pass1234!'),
+        mustChangePassword: false,
+      });
+    });
+
+    const paymentA = await SubscriptionPayment.create({
+      schoolId: schoolA._id,
+      planId: plan._id,
+      type: 'new',
+      amount: 9999,
+      currency: 'INR',
+      razorpayOrderId: 'order_rec_a',
+      razorpayPaymentId: 'pay_rec_a',
+      status: 'captured',
+      verifiedAt: new Date(),
+    });
+
+    const loginA = await loginAdminViaOtp(request, 'receipt-school-a', 'admin@receipt-a.com');
+    const tokenA = loginA.body.data.accessToken;
+
+    const listRes = await request
+      .get('/api/v1/subscription/payments')
+      .set('Host', 'receipt-school-a.localhost')
+      .set('Authorization', `Bearer ${tokenA}`);
+
+    expect(listRes.status).toBe(200);
+    expect(listRes.body.data.payments).toHaveLength(1);
+    expect(listRes.body.data.totalPaid).toBe(9999);
+    expect(listRes.body.data.issuer.parentCompany).toBe(env.APP_PARENT_COMPANY);
+
+    const pdfRes = await request
+      .get(`/api/v1/subscription/invoice/${paymentA._id}`)
+      .set('Host', 'receipt-school-a.localhost')
+      .set('Authorization', `Bearer ${tokenA}`);
+
+    expect(pdfRes.status).toBe(200);
+    expect(pdfRes.headers['content-type']).toContain('application/pdf');
+    expect(pdfRes.body.subarray(0, 5).toString()).toBe('%PDF-');
+
+    // Cross-tenant isolation: School B admin cannot download School A's invoice
+    const loginB = await loginAdminViaOtp(request, 'receipt-school-b', 'admin@receipt-b.com');
+    const crossRes = await request
+      .get(`/api/v1/subscription/invoice/${paymentA._id}`)
+      .set('Host', 'receipt-school-b.localhost')
+      .set('Authorization', `Bearer ${loginB.body.data.accessToken}`);
+    expect(crossRes.status).toBe(404);
+
+    // RBAC: Teacher on School A cannot view subscription receipts
+    const teacherLogin = await request
+      .post('/api/v1/auth/login')
+      .set('Host', 'receipt-school-a.localhost')
+      .send({ loginId: '9999888877', password: 'Teacher1234!', role: 'teacher' });
+
+    const teacherSubRes = await request
+      .get('/api/v1/subscription/payments')
+      .set('Host', 'receipt-school-a.localhost')
+      .set('Authorization', `Bearer ${teacherLogin.body.data.accessToken}`);
+    expect(teacherSubRes.status).toBe(403);
+  });
 });
