@@ -25,6 +25,7 @@ import { AdminTeachersScreen } from '../screens/AdminTeachersScreen.js';
 import { AdminAcademicsScreen } from '../screens/AdminAcademicsScreen.js';
 import { AdminFeesScreen } from '../screens/AdminFeesScreen.js';
 import { AdminRazorpayScreen } from '../screens/AdminRazorpayScreen.js';
+import { AdminSubscriptionScreen } from '../screens/AdminSubscriptionScreen.js';
 import { AdminSettingsScreen } from '../screens/AdminSettingsScreen.js';
 import { ExamsManageScreen } from '../screens/ExamsManageScreen.js';
 import { StudentProfileScreen } from '../screens/StudentProfileScreen.js';
@@ -115,6 +116,7 @@ export function AppNavigator() {
       <Stack.Screen name="AdminAcademics" component={AdminAcademicsScreen} options={{ title: 'Academics' }} />
       <Stack.Screen name="AdminFees" component={AdminFeesScreen} options={{ title: 'Fee Counter & Reports' }} />
       <Stack.Screen name="AdminRazorpay" component={AdminRazorpayScreen} options={{ title: 'Razorpay Setup' }} />
+      <Stack.Screen name="AdminSubscription" component={AdminSubscriptionScreen} options={{ title: 'ERP Subscription' }} />
       <Stack.Screen name="AdminSettings" component={AdminSettingsScreen} options={{ title: 'School Profile' }} />
     </Stack.Navigator>
   );

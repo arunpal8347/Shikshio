@@ -50,6 +50,7 @@ export function subscriptionGuard(req, res, next) {
       '/api/v1/auth/logout',
       '/api/v1/auth/change-password',
       '/api/v1/subscription/current',
+      '/api/v1/subscription/payments',
       '/api/v1/subscription/renew',
       '/api/v1/subscription/renew/order',
       '/api/v1/subscription/renew/verify',

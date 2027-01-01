@@ -118,6 +118,9 @@ export function createAuthController(env) {
         const result = await authService.refresh(data.refreshToken, {
           ip: req.ip,
           userAgent: req.headers['user-agent'] || '',
+          expectedAudience: 'school',
+          expectedSchoolId: req.schoolId || null,
+          schoolExpired: Boolean(req.schoolExpired),
         });
 
         return successResponse(res, {

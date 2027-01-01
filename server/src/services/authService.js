@@ -150,7 +150,7 @@ export class AuthService {
    * Implements token rotation: old token is revoked, new one issued.
    * Detects reuse of revoked tokens (potential theft) and kills all sessions.
    */
-  async refresh(token, { ip = '', userAgent = '' } = {}) {
+  async refresh(token, { ip = '', userAgent = '', expectedAudience = null, expectedSchoolId = null, schoolExpired = false } = {}) {
     const tokenHash = hashToken(token);
 
     const storedToken = await RefreshToken.findOne({ tokenHash });
@@ -164,6 +164,14 @@ export class AuthService {
         await RefreshToken.deleteMany({ userId: revokedToken.userId });
       }
       throw new AppError('Invalid refresh token', 401);
+    }
+
+    // Enforce audience / realm isolation before rotating
+    if (expectedAudience && storedToken.audience !== expectedAudience) {
+      throw new AppError('Invalid refresh token', 401);
+    }
+    if (expectedSchoolId && storedToken.schoolId?.toString() !== expectedSchoolId.toString()) {
+      throw new AppError('Access denied for this school', 403);
     }
 
     // Check if token is expired
@@ -205,6 +213,9 @@ export class AuthService {
       if (user.status !== 'active') {
         await RefreshToken.deleteMany({ userId: user._id });
         throw new AppError('Account is inactive', 401);
+      }
+      if (schoolExpired && user.role !== 'school_admin') {
+        throw new AppError('School subscription has expired. Only School Admin can sign in to renew.', 402);
       }
       tokenPayload = {
         userId: user._id.toString(),

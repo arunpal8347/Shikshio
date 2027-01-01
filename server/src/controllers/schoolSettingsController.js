@@ -53,8 +53,8 @@ export function createSchoolSettingsController(env) {
           state: z.string().max(100).trim().optional(),
           pincode: z.string().max(20).trim().optional(),
           phone: z.string().max(20).trim().optional(),
-          email: z.string().email().optional(),
-          website: z.string().refine(isSafeHttpUrl, 'Website must use http:// or https://').optional(),
+          email: z.string().email().or(z.literal('')).optional(),
+          website: z.string().refine(isSafeHttpUrl, 'Website must use http:// or https://').or(z.literal('')).optional(),
           attendanceLockDays: z.number().int().min(1).max(90).optional(),
           absentNotificationsEnabled: z.boolean().optional(),
           feeReceiptEmailEnabled: z.boolean().optional(),
@@ -68,6 +68,9 @@ export function createSchoolSettingsController(env) {
         }
         if (data.feeReceiptEmailEnabled === true && !platform.feeReceiptEmailEnabled) {
           throw new AppError('Fee receipt emails are disabled globally by the platform administrator', 403);
+        }
+        if (data.feeReminderEnabled === true && !platform.feeReminderEmailEnabled) {
+          throw new AppError('Fee reminder emails are disabled globally by the platform administrator', 403);
         }
 
         const school = await School.findById(req.schoolId);
@@ -91,7 +94,22 @@ export function createSchoolSettingsController(env) {
           schoolId: req.schoolId,
         });
 
-        return successResponse(res, school, 'School settings updated successfully');
+        return successResponse(res, {
+          id: school._id,
+          name: school.name,
+          slug: school.slug,
+          address: school.address,
+          city: school.city,
+          state: school.state,
+          pincode: school.pincode,
+          phone: school.phone,
+          email: school.email,
+          website: school.website,
+          attendanceLockDays: school.attendanceLockDays,
+          absentNotificationsEnabled: school.absentNotificationsEnabled,
+          feeReceiptEmailEnabled: school.feeReceiptEmailEnabled,
+          feeReminderEnabled: school.feeReminderEnabled,
+        }, 'School settings updated successfully');
       } catch (err) {
         if (err instanceof z.ZodError) return res.status(400).json({ success: false, message: 'Validation error', errors: err.issues });
         next(err);

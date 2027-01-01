@@ -18,6 +18,7 @@ const ADMIN_MODULES = [
   { key: 'Library', icon: '🏛️', label: 'Library' },
   { key: 'Notices', icon: '📢', label: 'Notice Board' },
   { key: 'AdminRazorpay', icon: '⚙️', label: 'Razorpay Keys' },
+  { key: 'AdminSubscription', icon: '🧾', label: 'ERP Receipts' },
   { key: 'AdminSettings', icon: '🏫', label: 'School Profile' },
 ];
 

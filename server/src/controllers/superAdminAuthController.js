@@ -152,6 +152,7 @@ export function createSuperAdminAuthController(env) {
         const result = await authService.refresh(data.refreshToken, {
           ip: req.ip,
           userAgent: req.headers['user-agent'] || '',
+          expectedAudience: 'super_admin',
         });
 
         return successResponse(res, {
