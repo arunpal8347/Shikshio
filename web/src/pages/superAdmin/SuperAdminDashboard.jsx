@@ -24,19 +24,19 @@ export function SuperAdminDashboard() {
     return <div className="p-8 text-center text-slate-500">Loading SaaS metrics...</div>;
   }
 
-  const { schools, revenue, recentPayments = [] } = metrics || {};
+  const { schools, revenue, recentPayments = [], upcomingExpiries = [], recentSignups = [] } = metrics || {};
 
   return (
     <div className="space-y-6">
       <div className="flex justify-between items-center">
         <div>
           <h2 className="text-2xl font-bold text-slate-900">SaaS Overview</h2>
-          <p className="text-xs text-slate-500">High-level platform health, MRR, and school tenancies</p>
+          <p className="text-xs text-slate-500">Platform revenue, expiring subscriptions, and tenant health</p>
         </div>
       </div>
 
       {/* Metric Cards Grid */}
-      <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4">
         <Card className="border-l-4 border-l-primary-600">
           <div className="text-xs font-semibold text-slate-500 uppercase">Total Schools</div>
           <div className="text-2xl font-extrabold text-slate-900 mt-1">{schools?.total || 0}</div>
@@ -54,15 +54,66 @@ export function SuperAdminDashboard() {
         </Card>
 
         <Card className="border-l-4 border-l-emerald-600">
-          <div className="text-xs font-semibold text-slate-500 uppercase">Total Revenue</div>
-          <div className="text-2xl font-extrabold text-slate-900 mt-1">₹{revenue?.total || 0}</div>
-          <div className="text-xs text-slate-500 mt-1">All-time subscription receipts</div>
+          <div className="text-xs font-semibold text-slate-500 uppercase">All-Time Revenue</div>
+          <div className="text-2xl font-extrabold text-slate-900 mt-1">₹{Number(revenue?.total || 0).toLocaleString('en-IN')}</div>
+          <div className="text-xs text-slate-500 mt-1">Owner Razorpay + manual</div>
         </Card>
 
         <Card className="border-l-4 border-l-indigo-600">
           <div className="text-xs font-semibold text-slate-500 uppercase">This Month</div>
-          <div className="text-2xl font-extrabold text-slate-900 mt-1">₹{revenue?.thisMonth || 0}</div>
-          <div className="text-xs text-emerald-600 font-medium mt-1">Current monthly collection</div>
+          <div className="text-2xl font-extrabold text-slate-900 mt-1">₹{Number(revenue?.thisMonth || 0).toLocaleString('en-IN')}</div>
+          <div className="text-xs text-emerald-600 font-medium mt-1">Year: ₹{Number(revenue?.thisYear || 0).toLocaleString('en-IN')}</div>
+        </Card>
+
+        <Card className="border-l-4 border-l-rose-500">
+          <div className="text-xs font-semibold text-slate-500 uppercase">Expiring (30d)</div>
+          <div className="text-2xl font-extrabold text-rose-600 mt-1">{upcomingExpiries.length}</div>
+          <div className="text-xs text-slate-500 mt-1">Renewals due soon</div>
+        </Card>
+      </div>
+
+      {/* Upcoming Expiries & Recent Signups */}
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+        <Card title="Upcoming Subscription Expiries (Next 30 Days)" subtitle="Follow up for timely renewal">
+          {upcomingExpiries.length === 0 ? (
+            <div className="text-xs text-slate-400 py-4 text-center">No subscriptions expiring in the next 30 days.</div>
+          ) : (
+            <div className="divide-y divide-slate-100 text-xs">
+              {upcomingExpiries.map((s) => (
+                <div key={s._id} className="py-2.5 flex justify-between items-center gap-2">
+                  <div>
+                    <div className="font-semibold text-slate-900">{s.name}</div>
+                    <div className="text-slate-500">{s.slug} • {s.adminEmail}</div>
+                  </div>
+                  <span className="px-2 py-0.5 rounded bg-amber-100 text-amber-800 font-semibold shrink-0">
+                    Ends {new Date(s.subscriptionEndsAt).toLocaleDateString()}
+                  </span>
+                </div>
+              ))}
+            </div>
+          )}
+        </Card>
+
+        <Card title="Latest School Onboardings" subtitle="Most recently created school tenants">
+          {recentSignups.length === 0 ? (
+            <div className="text-xs text-slate-400 py-4 text-center">No schools registered yet.</div>
+          ) : (
+            <div className="divide-y divide-slate-100 text-xs">
+              {recentSignups.map((s) => (
+                <div key={s._id} className="py-2.5 flex justify-between items-center gap-2">
+                  <div>
+                    <div className="font-semibold text-slate-900">{s.name}</div>
+                    <div className="text-slate-500">{s.slug} • {s.adminEmail}</div>
+                  </div>
+                  <span className={`px-2 py-0.5 rounded text-[10px] font-bold uppercase ${
+                    s.status === 'active' ? 'bg-emerald-100 text-emerald-800' : 'bg-slate-100 text-slate-700'
+                  }`}>
+                    {s.status}
+                  </span>
+                </div>
+              ))}
+            </div>
+          )}
         </Card>
       </div>
 

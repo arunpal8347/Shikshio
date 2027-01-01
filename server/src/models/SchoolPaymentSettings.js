@@ -14,6 +14,7 @@ const schoolPaymentSettingsSchema = new mongoose.Schema(
       default: 'test',
     },
     isConfigured: { type: Boolean, default: false },
+    isEnabled: { type: Boolean, default: true },
     lastTestedAt: { type: Date },
     testResult: { type: String, default: '' },
 

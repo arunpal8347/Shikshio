@@ -11,6 +11,9 @@ import { writeAuditLog } from '../services/auditService.js';
 import { sendEmail } from '../services/emailService.js';
 import { generateToken, hashToken } from '../utils/crypto.js';
 import { escapeRegex, escapeHtml } from '../utils/sanitize.js';
+import { sanitizeFormula } from '../utils/csvSanitizer.js';
+import { slugSchema } from '../utils/slugValidator.js';
+import { runWithTenant } from '../utils/asyncLocalStorage.js';
 import { successResponse, errorResponse, paginatedResponse } from '../utils/apiResponse.js';
 import { AppError } from '../middleware/errorHandler.js';
 
@@ -569,6 +572,202 @@ export function createSchoolController(env) {
         });
 
         return successResponse(res, { logoLocked: false }, 'School logo unlocked for 1 update');
+      } catch (err) {
+        next(err);
+      }
+    },
+
+    /**
+     * POST /api/v1/super-admin/schools
+     * Manually onboard and activate a school directly (offline B2B deal / demo provisioning).
+     */
+    async createManualSchool(req, res, next) {
+      try {
+        const schema = z.object({
+          name: z.string().min(2).max(150).trim(),
+          slug: slugSchema,
+          adminName: z.string().min(2).max(100).trim(),
+          adminEmail: z.string().email().trim().toLowerCase(),
+          adminMobile: z.string().min(8).max(15).trim(),
+          city: z.string().max(80).trim().optional().default(''),
+          state: z.string().max(80).trim().optional().default(''),
+          durationDays: z.coerce.number().int().min(1).max(3650).default(365),
+          amountPaid: z.coerce.number().min(0).default(0),
+          reference: z.string().max(100).trim().optional().default('MANUAL-ONBOARD'),
+        }).strict();
+
+        const data = schema.parse(req.body);
+        const existingSlug = await School.findOne({ slug: data.slug });
+        if (existingSlug) {
+          throw new AppError('This school subdomain code is already taken.', 409);
+        }
+
+        const now = new Date();
+        const endsAt = new Date(now.getTime() + data.durationDays * 86400000);
+        const plan = await Plan.findOne({ isActive: true });
+
+        const school = await School.create({
+          name: data.name,
+          slug: data.slug,
+          city: data.city,
+          state: data.state,
+          phone: data.adminMobile,
+          email: data.adminEmail,
+          adminName: data.adminName,
+          adminEmail: data.adminEmail,
+          adminMobile: data.adminMobile,
+          status: 'active',
+          planId: plan?._id,
+          planPriceAtPurchase: data.amountPaid,
+          subscriptionStartsAt: now,
+          subscriptionEndsAt: endsAt,
+        });
+
+        await runWithTenant({ schoolId: school._id, school }, async () => {
+          const randomPwdHash = await argon2.hash(generateToken(24));
+          await User.create({
+            schoolId: school._id,
+            role: 'school_admin',
+            loginId: data.adminEmail,
+            email: data.adminEmail,
+            name: data.adminName,
+            mobile: data.adminMobile,
+            passwordHash: randomPwdHash,
+            mustChangePassword: false,
+            status: 'active',
+          });
+        });
+
+        if (data.amountPaid > 0) {
+          await SubscriptionPayment.create({
+            schoolId: school._id,
+            schoolName: school.name,
+            schoolSlug: school.slug,
+            planId: plan?._id,
+            amount: data.amountPaid,
+            currency: 'INR',
+            status: 'manual',
+            mode: 'manual',
+            notes: `Manual onboarding: ${data.reference}`,
+            periodStart: now,
+            periodEnd: endsAt,
+            recordedBy: req.user.id,
+            verifiedAt: now,
+          });
+        }
+
+        await writeAuditLog({
+          action: 'school_manual_created',
+          category: 'school',
+          userId: req.user.id,
+          userName: req.user.email,
+          userRole: 'super_admin',
+          targetType: 'School',
+          targetId: school._id,
+          targetName: school.name,
+          details: { slug: school.slug, adminEmail: data.adminEmail, durationDays: data.durationDays },
+          ip: req.ip,
+          requestId: req.id,
+          schoolId: school._id,
+        });
+
+        return successResponse(res, school, 'School created and activated successfully', 201);
+      } catch (err) {
+        if (err instanceof z.ZodError) {
+          return res.status(400).json({ success: false, message: 'Validation error', errors: err.issues });
+        }
+        next(err);
+      }
+    },
+
+    /**
+     * PUT /api/v1/super-admin/schools/:id/admin-email
+     * Change a School Admin's OTP login Gmail and evict active admin sessions.
+     */
+    async updateAdminEmail(req, res, next) {
+      try {
+        if (!mongoose.Types.ObjectId.isValid(req.params.id)) {
+          throw new AppError('Invalid school ID', 400);
+        }
+        const schema = z.object({
+          adminEmail: z.string().email().trim().toLowerCase(),
+          reason: z.string().min(3).max(300).trim(),
+        }).strict();
+
+        const { adminEmail, reason } = schema.parse(req.body);
+        const school = await School.findById(req.params.id);
+        if (!school) throw new AppError('School not found', 404);
+
+        const previousEmail = school.adminEmail;
+        school.adminEmail = adminEmail;
+        await school.save();
+
+        const adminUser = await User.findOne({ schoolId: school._id, role: 'school_admin' })
+          .sort('createdAt')
+          .setOptions({ _skipTenantCheck: true });
+
+        if (adminUser) {
+          await User.updateOne(
+            { _id: adminUser._id },
+            {
+              $set: { email: adminEmail, loginId: adminEmail, otpHash: null, otpExpiresAt: null },
+              $inc: { tokenVersion: 1 },
+            }
+          ).setOptions({ _skipTenantCheck: true });
+          await RefreshToken.deleteMany({ userId: adminUser._id });
+        }
+
+        await writeAuditLog({
+          action: 'school_admin_email_updated',
+          category: 'school',
+          userId: req.user.id,
+          userName: req.user.email,
+          userRole: 'super_admin',
+          targetType: 'School',
+          targetId: school._id,
+          targetName: school.name,
+          details: { previousEmail, newEmail: adminEmail, reason },
+          ip: req.ip,
+          requestId: req.id,
+          schoolId: school._id,
+        });
+
+        return successResponse(res, { id: school._id, adminEmail }, 'School Admin OTP email updated');
+      } catch (err) {
+        if (err instanceof z.ZodError) {
+          return res.status(400).json({ success: false, message: 'Validation error', errors: err.issues });
+        }
+        next(err);
+      }
+    },
+
+    /**
+     * GET /api/v1/super-admin/schools/export/csv
+     * Export formula-safe CSV directory of all schools.
+     */
+    async exportSchoolsCsv(req, res, next) {
+      try {
+        const schools = await School.find({}).sort('-createdAt').lean();
+        const header = ['School Name', 'Subdomain', 'Status', 'Admin Email', 'Phone', 'City', 'Subscription Ends', 'Price'].join(',');
+        const rows = schools.map((s) =>
+          [
+            s.name,
+            s.slug,
+            s.status,
+            s.adminEmail || s.email || '',
+            s.phone || '',
+            s.city || '',
+            s.subscriptionEndsAt ? new Date(s.subscriptionEndsAt).toISOString().slice(0, 10) : '',
+            s.customPrice ?? s.planPriceAtPurchase ?? '',
+          ]
+            .map((v) => `"${String(sanitizeFormula(String(v ?? ''))).replace(/"/g, '""')}"`)
+            .join(',')
+        );
+
+        const csv = [header, ...rows].join('\n');
+        res.setHeader('Content-Type', 'text/csv; charset=utf-8');
+        res.setHeader('Content-Disposition', 'attachment; filename="shikshio-schools-export.csv"');
+        return res.send(csv);
       } catch (err) {
         next(err);
       }

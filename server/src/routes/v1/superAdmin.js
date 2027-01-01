@@ -48,7 +48,10 @@ export function createSuperAdminRoutes(env) {
 
   // Schools
   router.get('/schools', ...auth, schoolController.list);
+  router.post('/schools', apiWriteLimiter, ...auth, schoolController.createManualSchool);
+  router.get('/schools/export/csv', ...auth, schoolController.exportSchoolsCsv);
   router.get('/schools/:id', ...auth, schoolController.getById);
+  router.put('/schools/:id/admin-email', apiWriteLimiter, ...auth, schoolController.updateAdminEmail);
   router.post('/schools/:id/pause', apiWriteLimiter, ...auth, schoolController.pause);
   router.post('/schools/:id/resume', apiWriteLimiter, ...auth, schoolController.resume);
   router.post('/schools/:id/suspend', apiWriteLimiter, ...auth, schoolController.suspend);

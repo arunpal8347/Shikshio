@@ -119,7 +119,7 @@ export function ParentDashboardScreen({ navigation }) {
             </Text>
             <Text style={styles.statLabel}>Fee Due</Text>
             <TouchableOpacity onPress={() => navigation.navigate('Fees', { studentId: student?.id })}>
-              <Text style={styles.payLink}>Pay Online →</Text>
+              <Text style={styles.payLink}>{data?.onlinePaymentEnabled ? 'Pay Online →' : 'View Fees →'}</Text>
             </TouchableOpacity>
           </Card>
         </View>

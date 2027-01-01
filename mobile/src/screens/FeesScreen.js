@@ -30,6 +30,7 @@ function loadRazorpayWebSDK() {
 export function FeesScreen({ route }) {
   const [studentInfo, setStudentInfo] = useState(null);
   const [ledger, setLedger] = useState(null);
+  const [onlinePaymentEnabled, setOnlinePaymentEnabled] = useState(false);
   const [payments, setPayments] = useState([]);
   const [loading, setLoading] = useState(true);
   const [paying, setPaying] = useState(false);
@@ -45,6 +46,7 @@ export function FeesScreen({ route }) {
       const res = await apiClient.get(url);
       const acct = res.data.data.account;
       setStudentInfo(res.data.data.student);
+      setOnlinePaymentEnabled(Boolean(res.data.data?.onlinePaymentEnabled));
       setLedger(acct);
       setPayments(res.data.data.payments || []);
       const bal = acct?.balance ?? 0;
@@ -178,22 +180,30 @@ export function FeesScreen({ route }) {
             <Text style={styles.breakdownText}>Paid: ₹{ledger?.totalPaid ?? 0}</Text>
           </View>
 
-          <View style={styles.payBox}>
-            <Text style={styles.amountLabel}>Amount to Pay (INR)</Text>
-            <Input
-              value={payAmount}
-              onChangeText={setPayAmount}
-              keyboardType="numeric"
-              placeholder="e.g. 500"
-              style={styles.amountInput}
-            />
-            <Button
-              title="Pay Now with Razorpay"
-              onPress={handlePayOnline}
-              loading={paying}
-              style={styles.payBtn}
-            />
-          </View>
+          {onlinePaymentEnabled ? (
+            <View style={styles.payBox}>
+              <Text style={styles.amountLabel}>Amount to Pay (INR)</Text>
+              <Input
+                value={payAmount}
+                onChangeText={setPayAmount}
+                keyboardType="numeric"
+                placeholder="e.g. 500"
+                style={styles.amountInput}
+              />
+              <Button
+                title="Pay Now with Razorpay"
+                onPress={handlePayOnline}
+                loading={paying}
+                style={styles.payBtn}
+              />
+            </View>
+          ) : (
+            <View style={{ backgroundColor: 'rgba(255,255,255,0.12)', padding: 12, borderRadius: 10, marginTop: 8 }}>
+              <Text style={{ fontSize: 12, color: '#e0e7ff', fontWeight: '600' }}>
+                Online fee payment is currently unavailable. Please pay fees at the school office.
+              </Text>
+            </View>
+          )}
 
           {!!statusMsg && (
             <View style={styles.successBanner}>

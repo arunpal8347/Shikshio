@@ -141,19 +141,25 @@ export function StudentFeesPage() {
             </div>
           </div>
 
-          <div className="flex flex-wrap items-center gap-2">
-            <input
-              type="number"
-              min="1"
-              value={payAmount}
-              onChange={(e) => setPayAmount(e.target.value)}
-              className="w-32 px-3 py-2 text-sm border rounded-lg"
-              placeholder="Amount"
-            />
-            <Button size="md" loading={paying} onClick={handlePayOnline}>
-              💳 Pay Online (Razorpay)
-            </Button>
-          </div>
+          {ledger?.onlinePaymentEnabled ? (
+            <div className="flex flex-wrap items-center gap-2">
+              <input
+                type="number"
+                min="1"
+                value={payAmount}
+                onChange={(e) => setPayAmount(e.target.value)}
+                className="w-32 px-3 py-2 text-sm border rounded-lg"
+                placeholder="Amount"
+              />
+              <Button size="md" loading={paying} onClick={handlePayOnline}>
+                💳 Pay Online (Razorpay)
+              </Button>
+            </div>
+          ) : (
+            <div className="px-3.5 py-2 rounded-lg bg-slate-100 border border-slate-200 text-xs font-medium text-slate-600">
+              Online fee payment is currently unavailable. Please pay at the school office.
+            </div>
+          )}
         </div>
         {payMsg && <div className="mt-3 p-2.5 bg-emerald-50 border border-emerald-200 text-emerald-800 rounded-lg text-xs">✓ {payMsg}</div>}
         {payErr && <div className="mt-3 p-2.5 bg-rose-50 border border-rose-200 text-rose-800 rounded-lg text-xs">✕ {payErr}</div>}

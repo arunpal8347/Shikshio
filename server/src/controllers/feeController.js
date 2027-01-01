@@ -9,6 +9,7 @@ import Student from '../models/Student.js';
 import Class from '../models/Class.js';
 import ParentStudentLink from '../models/ParentStudentLink.js';
 import Parent from '../models/Parent.js';
+import SchoolPaymentSettings from '../models/SchoolPaymentSettings.js';
 import {
   getNextReceiptNumber,
   getDecryptedSchoolPaymentSettings,
@@ -171,11 +172,15 @@ export function createFeeController(env) {
         // Fetch active fee structures for class
         const structures = await FeeStructure.find({ classId: student.classId }).populate('feeHeadId', 'name type');
 
-        // Fetch student discounts
-        const discounts = await Discount.find({ studentId, isActive: true });
+        // Fetch student discounts & school online payment flag
+        const [discounts, paySettings] = await Promise.all([
+          Discount.find({ studentId, isActive: true }),
+          SchoolPaymentSettings.findOne({}).select('isConfigured isEnabled').lean(),
+        ]);
 
         return successResponse(res, {
           student: { id: student._id, name: student.name, admissionNo: student.admissionNo, className: student.classId?.name },
+          onlinePaymentEnabled: Boolean(paySettings?.isConfigured && paySettings?.isEnabled !== false),
           account,
           payments,
           structures,
@@ -198,12 +203,16 @@ export function createFeeController(env) {
             balance: 0,
           });
         }
-        const payments = await FeePayment.find({ studentId: student._id, status: 'captured' }).sort('-createdAt');
-        const structures = await FeeStructure.find({ classId: populated.classId }).populate('feeHeadId', 'name type');
-        const discounts = await Discount.find({ studentId: student._id, isActive: true });
+        const [payments, structures, discounts, paySettings] = await Promise.all([
+          FeePayment.find({ studentId: student._id, status: 'captured' }).sort('-createdAt'),
+          FeeStructure.find({ classId: populated.classId }).populate('feeHeadId', 'name type'),
+          Discount.find({ studentId: student._id, isActive: true }),
+          SchoolPaymentSettings.findOne({}).select('isConfigured isEnabled').lean(),
+        ]);
 
         return successResponse(res, {
           student: { id: populated._id, name: populated.name, admissionNo: populated.admissionNo, className: populated.classId?.name },
+          onlinePaymentEnabled: Boolean(paySettings?.isConfigured && paySettings?.isEnabled !== false),
           account,
           payments,
           structures,
@@ -328,9 +337,9 @@ export function createFeeController(env) {
 
         await assertCanAccessStudent(req.user, student._id);
 
-        // Decrypt school's Razorpay credentials
+        // Decrypt school's Razorpay credentials & ensure online payment is active
         const creds = await getDecryptedSchoolPaymentSettings(req.schoolId, env);
-        if (!creds || !creds.isConfigured) {
+        if (!creds || !creds.isConfigured || !creds.isEnabled) {
           throw new AppError('Online payment not enabled, please pay at school', 400);
         }
 
@@ -391,7 +400,7 @@ export function createFeeController(env) {
         await assertCanAccessStudent(req.user, existingPending.studentId);
 
         const creds = await getDecryptedSchoolPaymentSettings(req.schoolId, env);
-        if (!creds) throw new AppError('Payment settings not configured', 400);
+        if (!creds || !creds.isEnabled) throw new AppError('Online payment not enabled, please pay at school', 400);
 
         const isValid = env.isTest
           ? true

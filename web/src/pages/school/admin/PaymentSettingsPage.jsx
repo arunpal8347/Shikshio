@@ -9,14 +9,17 @@ export function PaymentSettingsPage() {
   const [mode, setMode] = useState('test');
 
   const [configured, setConfigured] = useState(false);
+  const [isEnabled, setIsEnabled] = useState(true);
   const [maskedKeyId, setMaskedKeyId] = useState('');
   const [webhookUrl, setWebhookUrl] = useState('');
+  const [copied, setCopied] = useState(false);
   const [requiredEvents, setRequiredEvents] = useState(['payment.captured', 'payment.failed', 'order.paid']);
   const [lastTestedAt, setLastTestedAt] = useState(null);
 
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [testing, setTesting] = useState(false);
+  const [toggling, setToggling] = useState(false);
   const [message, setMessage] = useState('');
   const [testResult, setTestResult] = useState(null);
 
@@ -28,6 +31,7 @@ export function PaymentSettingsPage() {
       if (data.requiredEvents) setRequiredEvents(data.requiredEvents);
       if (data.isConfigured) {
         setConfigured(true);
+        setIsEnabled(data.isEnabled !== false);
         setMaskedKeyId(data.maskedKeyId || '****');
         setMode(data.mode || 'test');
         setLastTestedAt(data.lastTestedAt);
@@ -64,6 +68,7 @@ export function PaymentSettingsPage() {
       const saved = res.data.data;
       setMessage('Razorpay credentials encrypted (AES-256-GCM) and saved successfully!');
       setConfigured(true);
+      setIsEnabled(true);
       setMaskedKeyId(saved.maskedKeyId || '****');
       setWebhookUrl(saved.webhookUrl || webhookUrl);
       setKeySecret('');
@@ -87,6 +92,36 @@ export function PaymentSettingsPage() {
       setTestResult({ success: false, message: err.response?.data?.message || 'Connection failed. Please verify API keys.' });
     } finally {
       setTesting(false);
+    }
+  };
+
+  const handleToggleEnabled = async () => {
+    const nextState = !isEnabled;
+    setToggling(true);
+    setMessage('');
+    try {
+      await api.patch('/settings/razorpay/toggle', { enabled: nextState });
+      setIsEnabled(nextState);
+      setMessage(
+        nextState
+          ? 'Online fee payment is now ENABLED for all students & parents.'
+          : 'Online fee payment is now DISABLED. Students & parents will only see offline office payment.'
+      );
+    } catch (err) {
+      alert(err.response?.data?.message || 'Failed to update online payment status');
+    } finally {
+      setToggling(false);
+    }
+  };
+
+  const handleCopyWebhook = async () => {
+    if (!webhookUrl) return;
+    try {
+      await navigator.clipboard?.writeText(webhookUrl);
+      setCopied(true);
+      setTimeout(() => setCopied(false), 2000);
+    } catch {
+      alert('Unable to copy automatically. Please select and copy the URL.');
     }
   };
 
@@ -114,18 +149,17 @@ export function PaymentSettingsPage() {
             <span>{webhookUrl}</span>
             <button
               type="button"
-              onClick={() => navigator.clipboard?.writeText(webhookUrl)}
-              className="px-2 py-1 bg-slate-700 text-white rounded text-[11px] shrink-0"
+              onClick={handleCopyWebhook}
+              className={`px-2.5 py-1 rounded text-[11px] font-semibold shrink-0 transition ${
+                copied ? 'bg-emerald-600 text-white' : 'bg-slate-700 hover:bg-slate-600 text-white'
+              }`}
             >
-              Copy URL
+              {copied ? '✓ Copied!' : 'Copy URL'}
             </button>
           </div>
         )}
         <p className="text-xs text-slate-500 mt-2">
           Enable webhook events: <span className="font-mono font-semibold text-slate-700">{requiredEvents.join(', ')}</span>
-        </p>
-        <p className="text-[11px] text-amber-700 bg-amber-50 border border-amber-200 rounded-lg p-2.5 mt-2">
-          <strong>Localhost testing note:</strong> Razorpay Dashboard rejects <code>.localhost</code> URLs. In local dev, expose port 5000 using <code>ngrok http 5000</code> and replace the domain part with your public <code>https://&lt;id&gt;.ngrok-free.app</code> URL. In production with a real domain, the URL above works directly.
         </p>
       </Card>
 
@@ -157,23 +191,35 @@ export function PaymentSettingsPage() {
 
       <Card>
         {configured && (
-          <div className="mb-6 p-4 bg-emerald-50 border border-emerald-200 rounded-xl flex items-center justify-between">
+          <div className={`mb-6 p-4 border rounded-xl flex flex-wrap items-center justify-between gap-3 ${
+            isEnabled ? 'bg-emerald-50 border-emerald-200' : 'bg-slate-100 border-slate-300'
+          }`}>
             <div>
-              <div className="text-xs font-bold text-emerald-800 uppercase tracking-wide">
-                Status: Configured ({mode.toUpperCase()} MODE)
+              <div className={`text-xs font-bold uppercase tracking-wide ${isEnabled ? 'text-emerald-800' : 'text-slate-700'}`}>
+                Status: {isEnabled ? `ACTIVE (${mode.toUpperCase()} MODE)` : 'PAUSED / DISABLED FOR STUDENTS'}
               </div>
-              <div className="text-xs text-emerald-700 mt-1">
+              <div className="text-xs text-slate-600 mt-1">
                 Active Key ID: <span className="font-mono font-bold">{maskedKeyId}</span>
               </div>
               {lastTestedAt && (
-                <div className="text-[11px] text-emerald-600 mt-0.5">
+                <div className="text-[11px] text-slate-500 mt-0.5">
                   Last tested: {new Date(lastTestedAt).toLocaleString()}
                 </div>
               )}
             </div>
-            <Button size="sm" variant="outline" loading={testing} onClick={handleTestConnection}>
-              Test Connection
-            </Button>
+            <div className="flex flex-wrap gap-2">
+              <Button
+                size="sm"
+                variant={isEnabled ? 'danger' : 'primary'}
+                loading={toggling}
+                onClick={handleToggleEnabled}
+              >
+                {isEnabled ? 'Turn OFF Online Pay' : 'Turn ON Online Pay'}
+              </Button>
+              <Button size="sm" variant="outline" loading={testing} onClick={handleTestConnection}>
+                Test Connection
+              </Button>
+            </div>
           </div>
         )}
 

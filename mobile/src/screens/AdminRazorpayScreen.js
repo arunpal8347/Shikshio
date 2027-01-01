@@ -17,6 +17,7 @@ export function AdminRazorpayScreen() {
   const [mode, setMode] = useState('test');
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
+  const [toggling, setToggling] = useState(false);
 
   const loadSettings = async () => {
     try {
@@ -67,6 +68,23 @@ export function AdminRazorpayScreen() {
     }
   };
 
+  const handleToggle = async () => {
+    const nextState = !(info?.isEnabled !== false);
+    setToggling(true);
+    try {
+      await apiClient.patch('/settings/razorpay/toggle', { enabled: nextState });
+      await loadSettings();
+      Alert.alert(
+        nextState ? 'Enabled' : 'Turned OFF',
+        nextState ? 'Online fee payments enabled for students & parents.' : 'Online fee payments hidden from students & parents.'
+      );
+    } catch (err) {
+      Alert.alert('Error', err.response?.data?.message || 'Unable to update toggle');
+    } finally {
+      setToggling(false);
+    }
+  };
+
   if (loading) {
     return (
       <View style={[styles.center, { backgroundColor: colors.bg }]}>
@@ -81,7 +99,11 @@ export function AdminRazorpayScreen() {
       <ScrollView contentContainerStyle={styles.scroll}>
         <Card style={{ marginBottom: 14 }}>
           <Text style={[styles.title, { color: colors.text }]}>
-            Status: {info?.isConfigured ? `CONFIGURED (${(info.mode || 'test').toUpperCase()})` : 'NOT CONFIGURED'}
+            Status: {info?.isConfigured
+              ? info?.isEnabled !== false
+                ? `ACTIVE (${(info.mode || 'test').toUpperCase()})`
+                : 'PAUSED / DISABLED'
+              : 'NOT CONFIGURED'}
           </Text>
           {info?.maskedKeyId && (
             <Text style={{ fontSize: 12, color: colors.subtext, marginBottom: 6 }}>
@@ -92,7 +114,15 @@ export function AdminRazorpayScreen() {
             Webhook URL: {info?.webhookUrl || '-'}
           </Text>
           {info?.isConfigured && (
-            <Button title="Test Razorpay Connection" onPress={handleTest} style={{ marginTop: 12 }} />
+            <View style={{ gap: 8, marginTop: 12 }}>
+              <Button
+                title={info?.isEnabled !== false ? 'Turn OFF Online Payments' : 'Turn ON Online Payments'}
+                variant={info?.isEnabled !== false ? 'danger' : 'primary'}
+                onPress={handleToggle}
+                loading={toggling}
+              />
+              <Button title="Test Razorpay Connection" variant="outline" onPress={handleTest} />
+            </View>
           )}
         </Card>
 

@@ -7,15 +7,32 @@ export function SuperAdminSchools() {
   const [schools, setSchools] = useState([]);
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState('');
+  const [statusFilter, setStatusFilter] = useState('');
+
+  // Manual School Onboard modal
+  const [createModal, setCreateModal] = useState(false);
+  const [newSchool, setNewSchool] = useState({
+    name: '',
+    slug: '',
+    adminName: '',
+    adminEmail: '',
+    adminMobile: '',
+    city: '',
+    state: '',
+    durationDays: 365,
+    amountPaid: 9999,
+    reference: 'OFFLINE-ONBOARD',
+  });
 
   // Modal actions
   const [selectedSchool, setSelectedSchool] = useState(null);
-  const [actionType, setActionType] = useState(null); // 'pause' | 'resume' | 'suspend' | 'extend' | 'custom_price' | 'manual_payment' | 'notifications'
+  const [actionType, setActionType] = useState(null); // 'pause' | 'resume' | 'suspend' | 'extend' | 'custom_price' | 'manual_payment' | 'notifications' | 'admin_email'
   const [actionReason, setActionReason] = useState('');
   const [extendDays, setExtendDays] = useState(30);
   const [customPrice, setCustomPrice] = useState('');
   const [manualAmount, setManualAmount] = useState('');
   const [manualRef, setManualRef] = useState('');
+  const [newAdminEmail, setNewAdminEmail] = useState('');
   const [notifyFlags, setNotifyFlags] = useState({
     absentNotificationsEnabled: false,
     feeReceiptEmailEnabled: true,
@@ -23,9 +40,12 @@ export function SuperAdminSchools() {
   });
   const [submitting, setSubmitting] = useState(false);
 
-  const fetchSchools = async () => {
+  const fetchSchools = async (overrideStatus = statusFilter) => {
     try {
-      const q = search ? `?search=${encodeURIComponent(search)}` : '';
+      const params = new URLSearchParams();
+      if (search) params.set('search', search);
+      if (overrideStatus) params.set('status', overrideStatus);
+      const q = params.toString() ? `?${params.toString()}` : '';
       const res = await api.get(`/super-admin/schools${q}`);
       setSchools(Array.isArray(res.data.data) ? res.data.data : res.data.data?.schools || []);
     } catch (err) {
@@ -38,6 +58,52 @@ export function SuperAdminSchools() {
   useEffect(() => {
     fetchSchools();
   }, []);
+
+  const handleExportCsv = async () => {
+    try {
+      const res = await api.get('/super-admin/schools/export/csv', { responseType: 'blob' });
+      const url = window.URL.createObjectURL(new Blob([res.data], { type: 'text/csv' }));
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = 'shikshio-schools-export.csv';
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      setTimeout(() => window.URL.revokeObjectURL(url), 10000);
+    } catch {
+      alert('Failed to export schools CSV');
+    }
+  };
+
+  const handleCreateSchool = async (e) => {
+    e.preventDefault();
+    setSubmitting(true);
+    try {
+      await api.post('/super-admin/schools', {
+        ...newSchool,
+        durationDays: Number(newSchool.durationDays),
+        amountPaid: Number(newSchool.amountPaid),
+      });
+      setCreateModal(false);
+      setNewSchool({
+        name: '',
+        slug: '',
+        adminName: '',
+        adminEmail: '',
+        adminMobile: '',
+        city: '',
+        state: '',
+        durationDays: 365,
+        amountPaid: 9999,
+        reference: 'OFFLINE-ONBOARD',
+      });
+      fetchSchools();
+    } catch (err) {
+      alert(err.response?.data?.message || 'Failed to create school');
+    } finally {
+      setSubmitting(false);
+    }
+  };
 
   const handleAction = async () => {
     if (!selectedSchool || !actionType) return;
@@ -63,6 +129,11 @@ export function SuperAdminSchools() {
         });
       } else if (actionType === 'notifications') {
         await api.put(`/super-admin/schools/${selectedSchool._id}/notifications`, notifyFlags);
+      } else if (actionType === 'admin_email') {
+        await api.put(`/super-admin/schools/${selectedSchool._id}/admin-email`, {
+          adminEmail: newAdminEmail.trim(),
+          reason: actionReason,
+        });
       }
 
       setActionType(null);
@@ -106,7 +177,7 @@ export function SuperAdminSchools() {
           <h2 className="text-2xl font-bold text-slate-900">Schools Directory</h2>
           <p className="text-xs text-slate-500">Manage all registered school tenants, subscriptions, and pricing</p>
         </div>
-        <div className="flex gap-2">
+        <div className="flex flex-wrap gap-2 items-center">
           <input
             type="text"
             value={search}
@@ -114,8 +185,33 @@ export function SuperAdminSchools() {
             placeholder="Search name, slug, city..."
             className="px-3 py-1.5 text-sm border rounded-lg bg-white"
           />
-          <Button size="sm" variant="outline" onClick={fetchSchools}>Search</Button>
+          <Button size="sm" variant="outline" onClick={() => fetchSchools()}>Search</Button>
+          <Button size="sm" variant="outline" onClick={handleExportCsv}>Export CSV</Button>
+          <Button size="sm" onClick={() => setCreateModal(true)}>+ Onboard School</Button>
         </div>
+      </div>
+
+      <div className="flex flex-wrap gap-2">
+        {[
+          { key: '', label: 'All' },
+          { key: 'active', label: 'Active' },
+          { key: 'paused', label: 'Paused' },
+          { key: 'expired', label: 'Expired' },
+          { key: 'suspended', label: 'Suspended' },
+        ].map((f) => (
+          <button
+            key={f.key}
+            type="button"
+            onClick={() => { setStatusFilter(f.key); fetchSchools(f.key); }}
+            className={`px-3 py-1 rounded-full text-xs font-semibold border transition ${
+              statusFilter === f.key
+                ? 'bg-primary-600 text-white border-primary-600'
+                : 'bg-white text-slate-600 border-slate-200 hover:bg-slate-50'
+            }`}
+          >
+            {f.label}
+          </button>
+        ))}
       </div>
 
       <Card>
@@ -205,6 +301,17 @@ export function SuperAdminSchools() {
                 <button
                   onClick={() => {
                     setSelectedSchool(s);
+                    setNewAdminEmail(s.adminEmail || '');
+                    setActionType('admin_email');
+                  }}
+                  className="text-blue-700 hover:underline font-medium"
+                >
+                  Admin Email
+                </button>
+
+                <button
+                  onClick={() => {
+                    setSelectedSchool(s);
                     setNotifyFlags({
                       absentNotificationsEnabled: Boolean(s.absentNotificationsEnabled),
                       feeReceiptEmailEnabled: s.feeReceiptEmailEnabled !== false,
@@ -273,6 +380,20 @@ export function SuperAdminSchools() {
             </div>
           )}
 
+          {actionType === 'admin_email' && (
+            <div>
+              <label className="block text-xs font-medium text-slate-700 mb-1">New School Admin OTP Gmail *</label>
+              <input
+                type="email"
+                required
+                value={newAdminEmail}
+                onChange={(e) => setNewAdminEmail(e.target.value)}
+                placeholder="principal@school.com"
+                className="w-full px-3 py-2 text-sm border rounded-lg"
+              />
+            </div>
+          )}
+
           {actionType === 'custom_price' && (
             <div>
               <label className="block text-xs font-medium text-slate-700 mb-1">Custom Price (INR)</label>
@@ -335,6 +456,50 @@ export function SuperAdminSchools() {
             <Button size="sm" loading={submitting} onClick={handleAction}>Confirm</Button>
           </div>
         </div>
+      </Modal>
+
+      {/* Manual School Onboarding Modal */}
+      <Modal isOpen={createModal} onClose={() => setCreateModal(false)} title="Manual School Onboarding">
+        <form onSubmit={handleCreateSchool} className="space-y-3">
+          <div className="grid grid-cols-2 gap-3">
+            <div>
+              <label className="block text-xs font-medium text-slate-700 mb-1">School Name *</label>
+              <input type="text" required value={newSchool.name} onChange={(e) => setNewSchool((p) => ({ ...p, name: e.target.value }))} className="w-full px-3 py-2 text-xs border rounded-lg" />
+            </div>
+            <div>
+              <label className="block text-xs font-medium text-slate-700 mb-1">Subdomain Slug *</label>
+              <input type="text" required value={newSchool.slug} onChange={(e) => setNewSchool((p) => ({ ...p, slug: e.target.value.toLowerCase() }))} placeholder="sunrise-public" className="w-full px-3 py-2 text-xs border rounded-lg" />
+            </div>
+          </div>
+          <div className="grid grid-cols-2 gap-3">
+            <div>
+              <label className="block text-xs font-medium text-slate-700 mb-1">Admin Name *</label>
+              <input type="text" required value={newSchool.adminName} onChange={(e) => setNewSchool((p) => ({ ...p, adminName: e.target.value }))} className="w-full px-3 py-2 text-xs border rounded-lg" />
+            </div>
+            <div>
+              <label className="block text-xs font-medium text-slate-700 mb-1">Admin OTP Email *</label>
+              <input type="email" required value={newSchool.adminEmail} onChange={(e) => setNewSchool((p) => ({ ...p, adminEmail: e.target.value }))} className="w-full px-3 py-2 text-xs border rounded-lg" />
+            </div>
+          </div>
+          <div className="grid grid-cols-3 gap-3">
+            <div>
+              <label className="block text-xs font-medium text-slate-700 mb-1">Mobile *</label>
+              <input type="tel" required value={newSchool.adminMobile} onChange={(e) => setNewSchool((p) => ({ ...p, adminMobile: e.target.value }))} className="w-full px-3 py-2 text-xs border rounded-lg" />
+            </div>
+            <div>
+              <label className="block text-xs font-medium text-slate-700 mb-1">Days *</label>
+              <input type="number" min="1" required value={newSchool.durationDays} onChange={(e) => setNewSchool((p) => ({ ...p, durationDays: e.target.value }))} className="w-full px-3 py-2 text-xs border rounded-lg" />
+            </div>
+            <div>
+              <label className="block text-xs font-medium text-slate-700 mb-1">Amount (INR)</label>
+              <input type="number" min="0" value={newSchool.amountPaid} onChange={(e) => setNewSchool((p) => ({ ...p, amountPaid: e.target.value }))} className="w-full px-3 py-2 text-xs border rounded-lg" />
+            </div>
+          </div>
+          <div className="flex justify-end gap-2 pt-2">
+            <Button type="button" variant="outline" size="sm" onClick={() => setCreateModal(false)}>Cancel</Button>
+            <Button type="submit" size="sm" loading={submitting}>Create &amp; Activate School</Button>
+          </div>
+        </form>
       </Modal>
     </div>
   );

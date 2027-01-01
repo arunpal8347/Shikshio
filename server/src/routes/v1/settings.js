@@ -21,6 +21,7 @@ export function createSettingsRoutes(env) {
   // School Razorpay credentials management
   router.get('/razorpay', ...adminOnly, paymentController.getSettings);
   router.post('/razorpay', apiWriteLimiter, ...adminOnly, paymentController.saveSettings);
+  router.patch('/razorpay/toggle', apiWriteLimiter, ...adminOnly, paymentController.toggleOnlinePayment);
   router.post('/razorpay/test', apiWriteLimiter, ...adminOnly, paymentController.testConnection);
 
   return router;

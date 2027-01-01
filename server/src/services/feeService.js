@@ -121,6 +121,7 @@ export async function getDecryptedSchoolPaymentSettings(schoolId, env) {
       webhookSecret,
       mode: settings.mode,
       isConfigured: true,
+      isEnabled: settings.isEnabled !== false,
     };
   } catch (err) {
     logger.error({ err, schoolId }, 'Failed to decrypt school Razorpay credentials');

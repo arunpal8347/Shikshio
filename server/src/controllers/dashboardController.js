@@ -11,6 +11,7 @@ import Homework from '../models/Homework.js';
 import Exam from '../models/Exam.js';
 import Timetable from '../models/Timetable.js';
 import School from '../models/School.js';
+import SchoolPaymentSettings from '../models/SchoolPaymentSettings.js';
 import { successResponse } from '../utils/apiResponse.js';
 
 export function createDashboardController() {
@@ -189,6 +190,7 @@ export function createDashboardController() {
             upcomingExams,
             todaySchedule,
             recentNotices,
+            paySettings,
           ] = await Promise.all([
             Attendance.aggregate([
               { $match: { schoolId: req.schoolId, studentId: student._id } },
@@ -209,6 +211,7 @@ export function createDashboardController() {
             Notice.find({ $or: [{ targetRoles: 'all' }, { targetRoles: 'student' }] })
               .sort('-publishedAt')
               .limit(5),
+            SchoolPaymentSettings.findOne({}).select('isConfigured isEnabled').lean(),
           ]);
 
           let presentCount = 0;
@@ -223,6 +226,7 @@ export function createDashboardController() {
 
           return successResponse(res, {
             role,
+            onlinePaymentEnabled: Boolean(paySettings?.isConfigured && paySettings?.isEnabled !== false),
             student: {
               id: student._id,
               name: student.name,
@@ -332,12 +336,16 @@ export function createDashboardController() {
             };
           }
 
-          const recentNotices = await Notice.find({ $or: [{ targetRoles: 'all' }, { targetRoles: 'parent' }] })
-            .sort('-publishedAt')
-            .limit(5);
+          const [recentNotices, paySettings] = await Promise.all([
+            Notice.find({ $or: [{ targetRoles: 'all' }, { targetRoles: 'parent' }] })
+              .sort('-publishedAt')
+              .limit(5),
+            SchoolPaymentSettings.findOne({}).select('isConfigured isEnabled').lean(),
+          ]);
 
           return successResponse(res, {
             role,
+            onlinePaymentEnabled: Boolean(paySettings?.isConfigured && paySettings?.isEnabled !== false),
             children: children.map((c) => ({
               id: c._id,
               name: c.name,

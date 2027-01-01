@@ -25,6 +25,7 @@ export function createSchoolPaymentSettingsController(env) {
         if (!settings || !settings.isConfigured) {
           return successResponse(res, {
             isConfigured: false,
+            isEnabled: false,
             mode: 'test',
             webhookUrl,
             requiredEvents: ['payment.captured', 'payment.failed', 'order.paid'],
@@ -46,6 +47,7 @@ export function createSchoolPaymentSettingsController(env) {
 
         return successResponse(res, {
           isConfigured: settings.isConfigured,
+          isEnabled: settings.isEnabled !== false,
           maskedKeyId,
           mode: settings.mode,
           lastTestedAt: settings.lastTestedAt,
@@ -89,6 +91,7 @@ export function createSchoolPaymentSettingsController(env) {
               encryptedWebhookSecret,
               mode: data.mode,
               isConfigured: true,
+              isEnabled: true,
               updatedBy: req.user.id,
             },
           },
@@ -111,10 +114,53 @@ export function createSchoolPaymentSettingsController(env) {
 
         return successResponse(res, {
           isConfigured: true,
+          isEnabled: true,
           maskedKeyId: maskString(data.keyId),
           mode: settings.mode,
           webhookUrl,
         }, 'Payment gateway settings saved successfully');
+      } catch (err) {
+        if (err instanceof z.ZodError) {
+          return res.status(400).json({ success: false, message: 'Validation error', errors: err.issues });
+        }
+        next(err);
+      }
+    },
+
+    /**
+     * PATCH /api/v1/settings/razorpay/toggle
+     * Allows school_admin to turn online fee collection ON/OFF without deleting keys.
+     */
+    async toggleOnlinePayment(req, res, next) {
+      try {
+        const schema = z.object({ enabled: z.boolean() }).strict();
+        const { enabled } = schema.parse(req.body);
+
+        const settings = await SchoolPaymentSettings.findOne({});
+        if (!settings || !settings.isConfigured) {
+          throw new AppError('Configure Razorpay keys before enabling online payments.', 400);
+        }
+
+        settings.isEnabled = enabled;
+        settings.updatedBy = req.user.id;
+        await settings.save();
+
+        await writeAuditLog({
+          action: enabled ? 'school_online_payment_enabled' : 'school_online_payment_disabled',
+          category: 'settings',
+          userId: req.user.id,
+          userName: req.user.name,
+          userRole: req.user.role,
+          details: { isEnabled: enabled },
+          ip: req.ip,
+          requestId: req.id,
+        });
+
+        return successResponse(
+          res,
+          { isEnabled: settings.isEnabled },
+          enabled ? 'Online fee collection enabled for students & parents' : 'Online fee collection turned OFF'
+        );
       } catch (err) {
         if (err instanceof z.ZodError) {
           return res.status(400).json({ success: false, message: 'Validation error', errors: err.issues });

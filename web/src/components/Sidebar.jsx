@@ -18,7 +18,7 @@ export function Sidebar({ items = [], isOpen = false, onClose }) {
       )}
 
       <aside
-        className={`fixed inset-y-0 left-0 z-50 w-64 bg-slate-900 text-white min-h-screen flex flex-col justify-between shrink-0 transform transition-transform duration-200 ease-in-out lg:static lg:translate-x-0 ${
+        className={`fixed inset-y-0 left-0 z-50 w-64 bg-slate-900 text-white h-screen overflow-y-auto flex flex-col justify-between shrink-0 transform transition-transform duration-200 ease-in-out lg:sticky lg:top-0 lg:translate-x-0 ${
           isOpen ? 'translate-x-0' : '-translate-x-full'
         }`}
       >

@@ -212,19 +212,25 @@ export function StudentDashboard() {
           <div className="text-xs text-slate-500 mt-1">
             Total Due: ₹{fees?.totalAmount ?? fees?.totalDue ?? 0} • Paid: ₹{fees?.paidAmount ?? fees?.totalPaid ?? 0}
           </div>
-          <div className="flex flex-wrap items-center gap-2 mt-3 pt-3 border-t border-slate-100">
-            <input
-              type="number"
-              min="1"
-              value={payAmount}
-              onChange={(e) => setPayAmount(e.target.value)}
-              placeholder="Amount (INR)"
-              className="w-28 px-2.5 py-1.5 text-xs border border-slate-300 rounded-lg"
-            />
-            <Button size="sm" loading={paying} onClick={handlePayOnline}>
-              💳 Pay Online (Razorpay)
-            </Button>
-          </div>
+          {data?.onlinePaymentEnabled ? (
+            <div className="flex flex-wrap items-center gap-2 mt-3 pt-3 border-t border-slate-100">
+              <input
+                type="number"
+                min="1"
+                value={payAmount}
+                onChange={(e) => setPayAmount(e.target.value)}
+                placeholder="Amount (INR)"
+                className="w-28 px-2.5 py-1.5 text-xs border border-slate-300 rounded-lg"
+              />
+              <Button size="sm" loading={paying} onClick={handlePayOnline}>
+                💳 Pay Online (Razorpay)
+              </Button>
+            </div>
+          ) : (
+            <div className="mt-3 pt-3 border-t border-slate-100 text-[11px] text-slate-500">
+              Online fee payment is currently turned off. Please pay at school office.
+            </div>
+          )}
           {payMessage && (
             <div className="mt-2 p-2 rounded bg-emerald-50 text-emerald-800 border border-emerald-200 text-xs">
               ✓ {payMessage}
